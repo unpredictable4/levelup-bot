@@ -12,6 +12,10 @@ type = "Text"
 globs = ["**/*.html"]
 fallthrough = true
 
+# Cloudflare Workers AI: распознавание голоса и разбор фраз, бесплатно 10 000 нейронов в день
+[ai]
+binding = "AI"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "levelup"
@@ -19,12 +23,12 @@ database_id = "ВСТАВЬ_СЮДА_ID_БАЗЫ"
 migrations_dir = "migrations"
 
 [vars]
-GROQ_STT_MODEL = "whisper-large-v3"
-GROQ_TEXT_MODEL = "llama-3.3-70b-versatile"
+CF_STT_MODEL = "@cf/openai/whisper-large-v3-turbo"
+CF_TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # APP_URL заполнится после первого деплоя: https://levelup-bot.<твой-поддомен>.workers.dev/app
 APP_URL = ""
 
 # Секреты задаются командой (не в этом файле):
 #   npx wrangler secret put BOT_TOKEN
 #   npx wrangler secret put WEBHOOK_SECRET
-#   npx wrangler secret put GROQ_API_KEY
+#   (необязательно) npx wrangler secret put GROQ_API_KEY — тогда вместо Workers AI будет Groq
