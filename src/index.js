@@ -6,6 +6,19 @@ import { getUser, completeQuest, questsToday, leagueGroup, weeklyRollover, effec
 import { levelFromXp, rankFor, nextOccurrence, fmtTime, weekKey, weekEndsAt, dayKey } from './logic.js';
 import APP_HTML from './app.html';
 import PRIVACY_HTML from './privacy.html';
+import SCHEMA_SQL from '../migrations/0001_init.sql';
+
+// Таблицы создаются сами при первом запуске (все команды CREATE ... IF NOT EXISTS),
+// поэтому отдельный шаг миграций в сборке не обязателен.
+let schemaReady = null;
+function ensureSchema(env) {
+  if (!schemaReady) {
+    const statements = SCHEMA_SQL.split('\n').filter(l => !l.trim().startsWith('--')).join('\n')
+      .split(';').map(x => x.trim()).filter(Boolean);
+    schemaReady = env.DB.batch(statements.map(q => env.DB.prepare(q))).catch(e => { schemaReady = null; throw e; });
+  }
+  return schemaReady;
+}
 
 const MIN = 60000;
 
@@ -22,6 +35,7 @@ const DESC = {
 
 export default {
   async fetch(request, env, ctx) {
+    await ensureSchema(env);
     const url = new URL(request.url);
 
     if (url.pathname === '/webhook' && request.method === 'POST') {
@@ -80,6 +94,7 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    await ensureSchema(env);
     ctx.waitUntil(tick(env, Date.now()));
   },
 };

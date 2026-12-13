@@ -9,7 +9,7 @@ crons = ["* * * * *"]
 # HTML мини-приложения подключается как текст
 [[rules]]
 type = "Text"
-globs = ["**/*.html"]
+globs = ["**/*.html", "**/*.sql"]
 fallthrough = true
 
 # Cloudflare Workers AI: распознавание голоса и разбор фраз, бесплатно 10 000 нейронов в день
