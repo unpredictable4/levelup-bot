@@ -1,0 +1,30 @@
+name = "levelup-bot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Напоминания проверяются каждую минуту
+[triggers]
+crons = ["* * * * *"]
+
+# HTML мини-приложения подключается как текст
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "levelup"
+database_id = "ВСТАВЬ_СЮДА_ID_БАЗЫ"
+migrations_dir = "migrations"
+
+[vars]
+GROQ_STT_MODEL = "whisper-large-v3"
+GROQ_TEXT_MODEL = "llama-3.3-70b-versatile"
+# APP_URL заполнится после первого деплоя: https://levelup-bot.<твой-поддомен>.workers.dev/app
+APP_URL = ""
+
+# Секреты задаются командой (не в этом файле):
+#   npx wrangler secret put BOT_TOKEN
+#   npx wrangler secret put WEBHOOK_SECRET
+#   npx wrangler secret put GROQ_API_KEY

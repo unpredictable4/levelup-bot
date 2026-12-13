@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LEVEL UP</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141619;--card:#1d2025;--card2:#23272e;--line:rgba(255,255,255,.06);--text:#eceef2;--muted:#a3a9b5;--dim:#7d8492;--acc:#8fa8ff;--acc2:#b8c8ff;--xp:#ffa45c;--xp2:#ffb47a;--gold:#ffc46b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px 16px 110px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.hello{font-size:15px;color:var(--muted)} .hello b{color:var(--text);font-weight:600}
+.pills{display:flex;gap:6px}
+.pill{padding:6px 11px;border-radius:99px;font-size:13px;font-weight:600}
+.p-xp{background:rgba(255,164,92,.14);color:var(--xp2)} .p-acc{background:rgba(143,168,255,.14);color:var(--acc2)}
+.hero{position:relative;display:flex;flex-direction:column;align-items:center;margin:8px 0 14px}
+.glow{position:absolute;top:10px;width:220px;height:220px;border-radius:50%;background:var(--acc);opacity:.16;filter:blur(50px)}
+.ring{position:relative;width:220px;height:220px}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring circle{transition:stroke-dashoffset .8s ease}
+.photo{position:absolute;left:22px;top:22px;width:176px;height:176px;border-radius:50%;background:var(--card2);object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:300;color:var(--muted)}
+.lvl{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);padding:5px 14px;border-radius:99px;background:var(--acc);color:var(--bg);font-size:14px;font-weight:700;white-space:nowrap}
+.xpline{margin-top:16px;font-size:13px;color:var(--muted)} .xpline b{color:var(--xp2);font-weight:600}
+.card{background:var(--card);border-radius:22px;padding:8px 16px;margin-top:12px}
+.card h3{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 8px;font-size:16px;font-weight:600}
+.card h3 span{font-size:13px;color:var(--muted);font-weight:400}
+.q{all:unset;display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border-top:1px solid var(--line);cursor:pointer}
+.chk{width:22px;height:22px;border-radius:50%;border:1.5px solid #4a505b;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.q.done .chk{background:var(--acc);border-color:var(--acc)}
+.q .nm{flex:1;font-size:15px} .q.done .nm{color:var(--dim)}
+.q .am{font-size:13px;color:var(--muted)} .q .x{font-size:13px;color:var(--xp2);font-weight:600;width:42px;text-align:right}
+.rem{display:flex;align-items:center;gap:12px;min-height:46px;border-top:1px solid var(--line);font-size:15px}
+.rem .tm{font-weight:600;color:var(--acc);width:48px} .rem .tx{flex:1} .rem .rp{font-size:12px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px;padding:10px 0 12px;border-top:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;height:84px;background:#1a1c20;display:flex;justify-content:space-around;align-items:center;padding-bottom:12px}
+nav button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:500;color:var(--dim);min-width:64px;padding:6px 0}
+nav button.on{color:var(--text)}
+.mic{width:56px;height:56px;border-radius:50%;background:var(--acc);color:var(--bg);display:flex;align-items:center;justify-content:center;min-width:0!important}
+h1{font-size:22px;font-weight:600;letter-spacing:-.4px;margin:0}
+.banner{background:rgba(143,168,255,.12);border-radius:18px;padding:10px 14px;font-size:14px;margin-top:12px}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin-top:16px}
+.pod{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.av{border-radius:50%;background:#2a2f37;display:flex;align-items:center;justify-content:center;font-weight:600;object-fit:cover;color:#d5d9e0}
+.step{border-radius:14px 14px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card)}
+.step b{font-weight:300} .step span{font-size:11px;color:var(--muted);font-weight:400}
+.row{display:flex;align-items:center;gap:12px;height:46px;padding:0 14px;font-size:15px}
+.row.me{background:rgba(143,168,255,.14);font-weight:600}
+.row .n{width:22px;text-align:center;font-size:14px;color:var(--muted)} .row .nm{flex:1} .row .pt{font-weight:600;font-size:14px}
+.zone{display:flex;align-items:center;gap:8px;padding:4px 14px;font-size:11px;color:var(--acc2);letter-spacing:.4px}
+.zone i{flex:1;height:1px;background:rgba(143,168,255,.35)}
+.sub{text-align:center;font-size:13px;color:var(--muted);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:10px}
+.st{background:var(--card2);border-radius:16px;padding:10px 12px;font-size:12px;color:var(--muted)}
+.st b{display:block;font-size:24px;font-weight:300;letter-spacing:-1px;color:var(--text);margin-top:2px}
+.ranks{display:flex;align-items:center;padding:6px 0 14px;font-size:14px;font-weight:600}
+.rk{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card2);color:var(--dim)}
+.rk.on{background:var(--acc);color:var(--bg)} .ranks i{flex:1;height:2px;background:#2e333b}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--xp);color:var(--bg);padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+.err{padding:40px 10px;text-align:center;color:var(--muted);line-height:1.5}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:50px;font-size:15px;gap:12px}
+.sw input{appearance:none;width:51px;height:31px;border-radius:16px;background:#3a3f48;position:relative;cursor:pointer;flex-shrink:0;transition:background .2s}
+.sw input::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .2s}
+.sw input:checked{background:var(--acc)} .sw input:checked::after{left:22px}
+.lnk{display:block;padding:12px 0;border-top:1px solid var(--line);font-size:15px;color:var(--acc);text-decoration:none}
+.hint{font-size:13px;color:var(--muted);padding:4px 0 12px}
+</style>
+</head>
+<body>
+<main id="app"><div class="err">…</div></main>
+<div class="toast" id="toast"></div>
+<nav id="nav" hidden>
+<button data-v="home" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span data-t="home"></span></button>
+<button data-v="league"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg><span data-t="league"></span></button>
+<button data-v="mic" class="mic" aria-label="Voice"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button data-v="profile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span data-t="profile"></span></button>
+</nav>
+<script>
+const TG = window.Telegram && Telegram.WebApp;
+if (TG) { TG.ready(); TG.expand(); try { TG.setHeaderColor('#141619'); TG.setBackgroundColor('#141619'); } catch (e) {} }
+const INIT = TG ? TG.initData : '';
+
+const TX = {
+  uz: { home: 'Asosiy', league: 'Liga', profile: 'Profil', hello: 'Salom', days: 'kun', rank: 'Rang', lvl: 'Dar.', toNext: 'keyingi darajagacha',
+    quests: 'Bugungi vazifalar', of: 'dan', rem: 'Eslatmalar', noRem: "Hali yo'q. Botga ovozli xabar yuboring.", daily: 'har kuni',
+    weekLeague: 'Haftalik liga', top5: "TOP-5 KEYINGI LIGAGA O'TADI", ends: 'Hafta tugashiga', players: "o'yinchi", you: 'Sen',
+    stats: 'Natijalar', level: 'Daraja', totalXp: 'Jami XP', streak: 'Seriya', rankPath: "Rang yo'li",
+    already: 'Bugun bajarilgan ✅', rate: 'Juda tez! Soatiga 4 tadan ortiq emas', start: 'Avval botda /start bosing', auth: "Ilovani Telegram ichidan oching",
+    micHint: "Ovozli xabarni bot chatiga yuboring 🎙", privacy: 'Maxfiylik', hidePhoto: 'Reytingda rasmni yashirish', consent: 'Avval botda maxfiylik siyosatiga rozilik bering', policy: 'Maxfiylik siyosati', delHint: 'Ma\'lumotlarni olish — /mydata, o\'chirish — /delete',
+    q: { push: 'Otjimaniye', squat: "O'tirib-turish", read: "Kitob o'qish", words: "Yangi so'zlar", water: 'Suv', speech: 'Nutq mashqi', run: 'Yugurish' },
+    u: { reps: 'marta', pages: 'bet', words: 'ta', glasses: 'stakan', min: 'daq', km: 'km' },
+    lg: { bronze: 'Bronza', silver: 'Kumush', gold: 'Oltin', platinum: 'Platina', diamond: 'Olmos', monarch: 'Monarx' } },
+  ru: { home: 'Главная', league: 'Лига', profile: 'Профиль', hello: 'Привет', days: 'дней', rank: 'Ранг', lvl: 'Ур.', toNext: 'до следующего уровня',
+    quests: 'Квесты дня', of: 'из', rem: 'Напоминания', noRem: 'Пока нет. Отправь боту голосовое.', daily: 'каждый день',
+    weekLeague: 'Лига недели', top5: 'ТОП-5 ПЕРЕХОДЯТ В СЛЕДУЮЩУЮ ЛИГУ', ends: 'До конца недели', players: 'игроков', you: 'Ты',
+    stats: 'Итоги', level: 'Уровень', totalXp: 'Всего XP', streak: 'Серия', rankPath: 'Путь ранга',
+    already: 'Уже выполнено сегодня ✅', rate: 'Слишком быстро! Не больше 4 в час', start: 'Сначала нажми /start в боте', auth: 'Открой приложение внутри Telegram',
+    micHint: 'Отправь голосовое в чат бота 🎙', privacy: 'Конфиденциальность', hidePhoto: 'Скрыть фото в топе', consent: 'Сначала дай согласие с политикой конфиденциальности в боте', policy: 'Политика конфиденциальности', delHint: 'Получить данные — /mydata, удалить — /delete',
+    q: { push: 'Отжимания', squat: 'Приседания', read: 'Чтение', words: 'Новые слова', water: 'Вода', speech: 'Тренировка речи', run: 'Пробежка' },
+    u: { reps: 'раз', pages: 'стр.', words: 'шт.', glasses: 'стак.', min: 'мин', km: 'км' },
+    lg: { bronze: 'Бронза', silver: 'Серебро', gold: 'Золото', platinum: 'Платина', diamond: 'Алмаз', monarch: 'Монарх' } },
+};
+let L = TX.uz, ME = null, VIEW = 'home';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const initial = n => esc((n || '?').trim()[0] || '?').toUpperCase();
+
+async function call(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Init-Data': INIT, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'error');
+  return j;
+}
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1600); }
+function photo(src, name, size, extra = '') {
+  return src ? `<img class="av" src="${esc(src)}" alt="" style="width:${size}px;height:${size}px;${extra}">`
+             : `<span class="av" style="width:${size}px;height:${size}px;font-size:${Math.round(size / 3)}px;${extra}">${initial(name)}</span>`;
+}
+
+function renderHome() {
+  const m = ME, C = 640.9, off = (C * (1 - m.into / Math.max(1, m.need))).toFixed(1);
+  const done = m.quests.filter(q => q.done).length;
+  const hour = new Date().getHours();
+  $('#app').innerHTML = `
+  <div class="top"><div class="hello">${L.hello}, <b>${esc(m.name)}</b></div>
+    <div class="pills"><span class="pill p-xp">${m.streak} ${L.days}</span><span class="pill p-acc">${L.rank} ${m.rank}</span></div></div>
+  <div class="hero"><div class="glow"></div>
+    <div class="ring"><svg width="220" height="220" viewBox="0 0 220 220"><circle cx="110" cy="110" r="102" fill="none" stroke="#262a31" stroke-width="8"/><circle id="arc" cx="110" cy="110" r="102" fill="none" stroke="#ffa45c" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg>
+      ${m.photo ? `<img class="photo" src="${esc(m.photo)}" alt="">` : `<div class="photo">${initial(m.name)}</div>`}
+      <span class="lvl">${L.lvl} ${m.level}</span></div>
+    <div class="xpline"><b>${m.into}</b> / ${m.need} XP · ${m.need - m.into} ${L.toNext}</div></div>
+  <div class="card"><h3>${L.quests}<span>${done} ${L.of} ${m.quests.length}</span></h3>
+    ${m.quests.map(q => `<button class="q ${q.done ? 'done' : ''}" data-q="${q.id}"><span class="chk">${q.done ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#141619" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span><span class="nm">${L.q[q.id] || q.id}</span><span class="am">${q.amount} ${L.u[q.unit] || ''}</span><span class="x">+${q.xp}</span></button>`).join('')}
+  </div>
+  <div class="card"><h3>${L.rem}</h3>
+    ${m.reminders.length ? m.reminders.map(r => `<div class="rem"><span class="tm">${r.time}</span><span class="tx">${esc(r.text)}</span>${r.repeat !== 'none' ? `<span class="rp">${L.daily}</span>` : ''}</div>`).join('') : `<div class="empty">${L.noRem}</div>`}
+  </div>`;
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => doQuest(b.dataset.q, b));
+}
+
+async function doQuest(id, btn) {
+  if (btn.classList.contains('done')) return toast(L.already);
+  btn.style.opacity = .5;
+  try {
+    const j = await call('/api/quest', { id });
+    if (j.result.error) { toast(j.result.error === 'rate' ? L.rate : L.already); }
+    else {
+      toast(`+${j.result.xp} XP`);
+      if (TG && TG.HapticFeedback) TG.HapticFeedback.notificationOccurred('success');
+    }
+    ME = j.me; renderHome();
+  } catch (e) { btn.style.opacity = 1; toast(e.message); }
+}
+
+async function renderLeague() {
+  $('#app').innerHTML = '<div class="err">…</div>';
+  const j = await call('/api/league');
+  const ms = j.members, left = j.endsAt - Date.now();
+  const d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5);
+  const p = i => ms[i] || null;
+  const pod = (m, i, size, hgt, border) => m ? `<div class="pod">${i === 0 ? '<svg width="26" height="20" viewBox="0 0 26 20"><path d="M2 18h22L22 6l-5 5-4-9-4 9-5-5z" fill="#ffc46b"/></svg>' : ''}
+      ${photo(m.photo, m.name, size, `border:3px solid ${border};`)}<span>${esc(m.name)}</span>
+      <div class="step" style="width:${size + 24}px;height:${hgt}px"><b style="font-size:${i === 0 ? 24 : 18}px;${i === 0 ? 'color:#ffc46b' : ''}">${i + 1}</b><span>${m.points} XP</span></div></div>` : '';
+  $('#app').innerHTML = `
+  <div class="top"><h1>${L.weekLeague}</h1><span class="pill p-acc">${L.lg[j.league]}</span></div>
+  <div class="podium">${pod(p(1), 1, 60, 56, '#c9d1df')}${pod(p(0), 0, 74, 74, '#ffc46b')}${pod(p(2), 2, 60, 44, '#d49a6a')}</div>
+  <div class="card" style="padding:6px 0;overflow:hidden">
+    ${ms.slice(3).map((m, k) => `${k === 2 ? `<div class="zone"><i></i>${L.top5}<i></i></div>` : ''}<div class="row ${m.me ? 'me' : ''}"><span class="n">${m.place}</span>${photo(m.photo, m.name, 32)}<span class="nm">${m.me ? L.you + ' · ' : ''}${esc(m.name)}</span><span class="pt">${m.points}</span></div>`).join('') || `<div class="row"><span class="nm" style="color:var(--muted)">—</span></div>`}
+  </div>
+  <div class="sub">${L.ends} ${d}d ${h}h · ${ms.length} ${L.players}</div>`;
+}
+
+function renderProfile() {
+  const m = ME, ranks = ['E', 'D', 'C', 'B', 'A', 'S'];
+  $('#app').innerHTML = `
+  <div style="display:flex;gap:16px;align-items:center;margin-top:8px">
+    ${m.photo ? `<img class="av" src="${esc(m.photo)}" alt="" style="width:110px;height:110px;border:3px solid var(--acc)">` : `<span class="av" style="width:110px;height:110px;font-size:40px;border:3px solid var(--acc)">${initial(m.name)}</span>`}
+    <div><div style="font-size:26px;font-weight:600;letter-spacing:-.6px">${esc(m.name)}</div>
+    <div style="font-size:14px;color:var(--muted);margin-top:6px">${L.level} ${m.level} · ${L.rank} ${m.rank}</div>
+    <div style="font-size:14px;color:var(--muted);margin-top:4px">${L.lg[m.league]}</div></div></div>
+  <div class="card" style="padding:14px"><h3 style="margin-top:0">${L.stats}</h3>
+    <div class="grid"><div class="st">${L.level}<b>${m.level}</b></div><div class="st">${L.totalXp}<b>${m.xp}</b></div><div class="st">${L.streak}<b>${m.streak}</b></div></div></div>
+  <div class="card" style="padding:14px 18px"><h3 style="margin-top:0">${L.rankPath}</h3>
+    <div class="ranks">${ranks.map((r, i) => `${i ? '<i></i>' : ''}<span class="rk ${r === m.rank ? 'on' : ''}">${r}</span>`).join('')}</div></div>
+  <div class="card" style="padding:8px 18px"><h3>${L.privacy}</h3>
+    <label class="sw"><span>${L.hidePhoto}</span><input type="checkbox" id="hp" ${m.hidePhoto ? 'checked' : ''}></label>
+    <a class="lnk" href="/privacy?lang=${m.lang}" id="pol">${L.policy}</a>
+    <div class="hint">${L.delHint}</div></div>`;
+  $('#hp').onchange = async e => { try { ME = (await call('/api/settings', { hidePhoto: e.target.checked })).me; } catch (err) { e.target.checked = !e.target.checked; } };
+  $('#pol').onclick = e => { if (TG && TG.openLink) { e.preventDefault(); TG.openLink(location.origin + '/privacy?lang=' + m.lang); } };
+}
+
+async function show(v) {
+  if (v === 'mic') { toast(L.micHint); if (TG) setTimeout(() => TG.close(), 900); return; }
+  VIEW = v;
+  document.querySelectorAll('nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  try {
+    if (v === 'home') { ME = await call('/api/me'); renderHome(); }
+    if (v === 'league') await renderLeague();
+    if (v === 'profile') { ME = await call('/api/me'); renderProfile(); }
+  } catch (e) { $('#app').innerHTML = `<div class="err">${e.message === 'start_bot' ? L.start : e.message === 'auth' ? L.auth : e.message === 'consent' ? L.consent : esc(e.message)}</div>`; }
+  window.scrollTo(0, 0);
+}
+
+(async () => {
+  try { ME = await call('/api/me'); L = TX[ME.lang] || TX.uz; document.documentElement.lang = ME.lang; }
+  catch (e) { const lang = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user && TG.initDataUnsafe.user.language_code) === 'ru' ? 'ru' : 'uz'; L = TX[lang];
+    $('#app').innerHTML = `<div class="err">${e.message === 'start_bot' ? L.start : e.message === 'consent' ? L.consent : L.auth}</div>`; return; }
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = L[el.dataset.t]);
+  $('#nav').hidden = false;
+  document.querySelectorAll('nav button[data-v]').forEach(b => b.onclick = () => show(b.dataset.v));
+  renderHome();
+})();
+</script>
+</body>
+</html>
