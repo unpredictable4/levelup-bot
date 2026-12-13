@@ -13,7 +13,7 @@ const MIN = 60000;
 const DESC = {
   uz: base => `LEVEL UP — hayotingni o'yinga aylantir 🎮
 
-🎙 Ovozli xabar yubor — o'zim eslataman: «Ertaga soat 3 da onamga qo'ng'iroq»
+🎙 Ovozli xabar yubor — o'zim eslataman: «Ertaga 19:00 da sport zal»
 📋 Har kuni vazifalar: sport, kitob, yangi so'zlar
 ⭐ XP yig', darajangni oshir: E rangidan S gacha
 🏆 Haftalik ligada boshqalar bilan bellash
@@ -22,7 +22,7 @@ Bepul. Telefon raqam kerak emas.
 Maxfiylik: ${base}/privacy`,
   ru: base => `LEVEL UP — преврати жизнь в игру 🎮
 
-🎙 Скажи голосом — я напомню: «Завтра в 15:00 позвонить маме»
+🎙 Скажи голосом — я напомню: «Завтра в 19:00 спортзал»
 📋 Квесты каждый день: спорт, чтение, новые слова
 ⭐ Копи XP и расти в уровне: от ранга E до S
 🏆 Соревнуйся с другими в лиге недели

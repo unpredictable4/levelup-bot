@@ -11,7 +11,7 @@ export async function transcribe(env, audioBlob, filename = 'voice.ogg') {
   form.append('response_format', 'json');
   form.append('temperature', '0');
   // Подсказка модели: узбекские и русские слова про время и дела
-  form.append('prompt', "Ertaga soat 3 da onamga qo'ng'iroq qilishni eslat. Завтра в 15:00 напомни позвонить маме.");
+  form.append('prompt', "Ertaga soat 7 da yugurishga chiqishni eslat. Bugun kechqurun kitob o'qish. Завтра в 19:00 напомни про спортзал.");
   const r = await fetch(`${GROQ}/audio/transcriptions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
