@@ -9,6 +9,30 @@ import PRIVACY_HTML from './privacy.html';
 
 const MIN = 60000;
 
+// Описание бота: показывается в пустом чате до /start (до 512 символов) и в профиле бота (до 120)
+const DESC = {
+  uz: base => `LEVEL UP — hayotingni o'yinga aylantir 🎮
+
+🎙 Ovozli xabar yubor — o'zim eslataman: «Ertaga soat 3 da onamga qo'ng'iroq»
+📋 Har kuni vazifalar: sport, kitob, yangi so'zlar
+⭐ XP yig', darajangni oshir: E rangidan S gacha
+🏆 Haftalik ligada boshqalar bilan bellash
+
+Bepul. Telefon raqam kerak emas.
+Maxfiylik: ${base}/privacy`,
+  ru: base => `LEVEL UP — преврати жизнь в игру 🎮
+
+🎙 Скажи голосом — я напомню: «Завтра в 15:00 позвонить маме»
+📋 Квесты каждый день: спорт, чтение, новые слова
+⭐ Копи XP и расти в уровне: от ранга E до S
+🏆 Соревнуйся с другими в лиге недели
+
+Бесплатно. Номер телефона не нужен.
+Конфиденциальность: ${base}/privacy?lang=ru`,
+  shortUz: "Ovozli eslatmalar, kundalik vazifalar va haftalik liga. Har kuni — yangi daraja 🎮",
+  shortRu: 'Напоминания голосом, квесты каждый день и лига недели. Каждый день — новый уровень 🎮',
+};
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -53,8 +77,10 @@ export default {
           { command: 'mydata', description: 'Мои данные' }, { command: 'delete', description: 'Удалить аккаунт' },
           { command: 'help', description: 'Помощь' },
         ] }),
-        descriptionUz: await b.call('setMyDescription', { description: `Har kuni vazifalar, ovozli eslatmalar va haftalik liga. Telefon raqam so'ralmaydi, ovozli xabarlar saqlanmaydi.\nMaxfiylik siyosati: ${base}/privacy` }),
-        descriptionRu: await b.call('setMyDescription', { language_code: 'ru', description: `Квесты каждый день, напоминания голосом и лига недели. Номер телефона не нужен, голосовые не сохраняются.\nПолитика конфиденциальности: ${base}/privacy?lang=ru` }),
+        descriptionUz: await b.call('setMyDescription', { description: DESC.uz(base) }),
+        descriptionRu: await b.call('setMyDescription', { language_code: 'ru', description: DESC.ru(base) }),
+        shortUz: await b.call('setMyShortDescription', { short_description: DESC.shortUz }),
+        shortRu: await b.call('setMyShortDescription', { language_code: 'ru', short_description: DESC.shortRu }),
         menu: await b.call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'LEVEL UP', web_app: { url: `${base}/app` } } }),
         appUrl: `${base}/app`,
       };
