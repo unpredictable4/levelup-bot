@@ -9,28 +9,15 @@ import PRIVACY_HTML from './privacy.html';
 
 const MIN = 60000;
 
-// Описание бота: показывается в пустом чате до /start (до 512 символов) и в профиле бота (до 120)
+// Описание бота: короткое, чтобы не занимало пол-экрана в пустом чате.
+// Язык выбирает Telegram по языку приложения человека; без совпадения — узбекский.
 const DESC = {
-  uz: base => `LEVEL UP — hayotingni o'yinga aylantir 🎮
-
-🎙 Ovozli xabar yubor — o'zim eslataman: «Ertaga 19:00 da sport zal»
-📋 Har kuni vazifalar: sport, kitob, yangi so'zlar
-⭐ XP yig', darajangni oshir: E rangidan S gacha
-🏆 Haftalik ligada boshqalar bilan bellash
-
-Bepul. Telefon raqam kerak emas.
-Maxfiylik: ${base}/privacy`,
-  ru: base => `LEVEL UP — преврати жизнь в игру 🎮
-
-🎙 Скажи голосом — я напомню: «Завтра в 19:00 спортзал»
-📋 Квесты каждый день: спорт, чтение, новые слова
-⭐ Копи XP и расти в уровне: от ранга E до S
-🏆 Соревнуйся с другими в лиге недели
-
-Бесплатно. Номер телефона не нужен.
-Конфиденциальность: ${base}/privacy?lang=ru`,
-  shortUz: "Ovozli eslatmalar, kundalik vazifalar va haftalik liga. Har kuni — yangi daraja 🎮",
-  shortRu: 'Напоминания голосом, квесты каждый день и лига недели. Каждый день — новый уровень 🎮',
+  uz: "🎮 Hayotingni o'yinga aylantir.\n🎙 Ovozli eslatmalar · 📋 Kunlik vazifalar · 🏆 Haftalik liga",
+  ru: '🎮 Преврати жизнь в игру.\n🎙 Напоминания голосом · 📋 Квесты дня · 🏆 Лига недели',
+  en: '🎮 Turn your life into a game.\n🎙 Voice reminders · 📋 Daily quests · 🏆 Weekly league\nIn Uzbek and Russian.',
+  shortUz: "Ovozli eslatmalar, vazifalar va liga. Har kuni — yangi daraja.",
+  shortRu: 'Напоминания голосом, квесты и лига. Каждый день — новый уровень.',
+  shortEn: 'Voice reminders, daily quests and a league. Level up every day.',
 };
 
 export default {
@@ -77,10 +64,12 @@ export default {
           { command: 'mydata', description: 'Мои данные' }, { command: 'delete', description: 'Удалить аккаунт' },
           { command: 'help', description: 'Помощь' },
         ] }),
-        descriptionUz: await b.call('setMyDescription', { description: DESC.uz(base) }),
-        descriptionRu: await b.call('setMyDescription', { language_code: 'ru', description: DESC.ru(base) }),
+        descriptionUz: await b.call('setMyDescription', { description: DESC.uz }),
+        descriptionRu: await b.call('setMyDescription', { language_code: 'ru', description: DESC.ru }),
+        descriptionEn: await b.call('setMyDescription', { language_code: 'en', description: DESC.en }),
         shortUz: await b.call('setMyShortDescription', { short_description: DESC.shortUz }),
         shortRu: await b.call('setMyShortDescription', { language_code: 'ru', short_description: DESC.shortRu }),
+        shortEn: await b.call('setMyShortDescription', { language_code: 'en', short_description: DESC.shortEn }),
         menu: await b.call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'LEVEL UP', web_app: { url: `${base}/app` } } }),
         appUrl: `${base}/app`,
       };
