@@ -19,7 +19,7 @@ binding = "AI"
 [[d1_databases]]
 binding = "DB"
 database_name = "levelup"
-database_id = "ВСТАВЬ_СЮДА_ID_БАЗЫ"
+database_id = "7574a17d-0bc9-4480-922a-5e4a664bffda"
 migrations_dir = "migrations"
 
 [vars]
