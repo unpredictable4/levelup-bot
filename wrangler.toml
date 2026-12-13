@@ -26,7 +26,7 @@ migrations_dir = "migrations"
 CF_STT_MODEL = "@cf/openai/whisper-large-v3-turbo"
 CF_TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # APP_URL заполнится после первого деплоя: https://levelup-bot.<твой-поддомен>.workers.dev/app
-APP_URL = ""
+APP_URL = "https://levelup-bot.astanabeautyuz.workers.dev/app"
 
 # Секреты задаются командой (не в этом файле):
 #   npx wrangler secret put BOT_TOKEN
