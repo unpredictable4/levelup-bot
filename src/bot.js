@@ -1,10 +1,11 @@
 // Обработка сообщений и кнопок Telegram
 import { t } from './i18n.js';
 import { tg, kb, esc } from './tg.js';
-import { parseReminder, transcribe } from './ai.js';
-import { getUser, completeQuest, undoQuest, questsToday, leagueGroup, addXp, feedPet, deleteUserData, exportUserData } from './game.js';
+import { parseReminder, transcribe, shortTitle } from './ai.js';
+import { getUser, completeQuest, undoQuest, moveReminder, questsToday, leagueGroup, addXp, feedPet, deleteUserData, exportUserData } from './game.js';
 import {
   resolveDue, fmtTime, toLocal, dayKey, LIMITS, reminderXpAllowed, rankFor, weekEndsAt, PET, isQuiet,
+  nextOccurrence, hasEmoji, emojiFor,
 } from './logic.js';
 
 const MIN = 60000;
@@ -66,6 +67,7 @@ export async function handleUpdate(update, env, nowMs = Date.now()) {
   if (text === '/top') return sendTop(api, db, user, nowMs);
   if (text === '/app') return sendAppButton(api, env, user);
   if (text === '/notes') return sendNotes(api, db, user);
+  if (text === '/reminders') return sendReminderList(api, db, user, nowMs);
   if (text === '/id') return api.send(uid, L.myId(uid));
   if (/^\/(stats|unban|undo)(\s|$)/.test(text)) return adminCommand(env, api, db, user, text, nowMs);
 
@@ -112,6 +114,29 @@ export async function processInput(env, api, db, user, input, isVoice, rawText, 
     await clearPending(db, uid);
     return api.send(uid, L.nickOk(esc(nick)));
   }
+  if (pend && pend.editRem) {
+    const rem = await getRem(db, uid, pend.editRem);
+    await clearPending(db, uid);
+    if (!rem) return api.send(uid, L.remGone);
+    const text = input.trim().slice(0, 120);
+    const title = hasEmoji(text) ? text : `${emojiFor(text)} ${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+    await db.prepare('UPDATE reminders SET text = ? WHERE id = ?').bind(title, rem.id).run();
+    return api.send(uid, L.edited(esc(title)));
+  }
+  if (pend && pend.retime) {
+    const rem = await getRem(db, uid, pend.retime);
+    const p = await parseReminder(env, input, nowMs);
+    if (!rem) { await clearPending(db, uid); return api.send(uid, L.remGone); }
+    if (p.hh === null) return api.send(uid, L.typeTime);
+    // «soat 3» без части дня — берём ближайшее из 03:00 и 15:00
+    let { due } = resolveDue({ ...p, ambiguous: false }, nowMs);
+    if (p.ambiguous) {
+      const pm = resolveDue({ ...p, hh: p.hh + 12, ambiguous: false }, nowMs).due;
+      if (pm < due) due = pm;
+    }
+    await clearPending(db, uid);
+    return doMove(api, db, user, rem, due, nowMs);
+  }
   if (pend && pend.awaitTime) {
     const p = await parseReminder(env, input, nowMs);
     if (p.hh === null) return api.send(uid, L.typeTime);
@@ -120,6 +145,11 @@ export async function processInput(env, api, db, user, input, isVoice, rawText, 
   }
 
   const parsed = await parseReminder(env, input, nowMs);
+  // Напоминание — короткое дело с эмодзи; заметка — словами человека
+  if (parsed.intent && parsed.text) {
+    parsed.raw = input.slice(0, 300);
+    parsed.text = await shortTitle(env, input, parsed);
+  }
   return finishParsed(api, db, user, parsed, nowMs);
 }
 
@@ -167,8 +197,8 @@ async function saveReminder(api, db, user, parsed, nowMs, noteId = null) {
     repeat = 'none';
     await api.send(user.id, L.repeatLimit(LIMITS.freeRepeating));
   }
-  const r = await db.prepare('INSERT INTO reminders (user_id, text, due_at, repeat, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id')
-    .bind(user.id, parsed.text.slice(0, 200), due, repeat, nowMs).first();
+  const r = await db.prepare('INSERT INTO reminders (user_id, text, due_at, repeat, created_at, heard) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(user.id, parsed.text.slice(0, 200), due, repeat, nowMs, parsed.raw || null).first();
   await clearPending(db, user.id);
 
   const lt = toLocal(due), ln = toLocal(nowMs);
@@ -178,9 +208,11 @@ async function saveReminder(api, db, user, parsed, nowMs, noteId = null) {
   let out = L.saved(`${dayWord}, ${fmtTime(due)}`, esc(parsed.text));
   if (movedToTomorrow) out += `\n${L.savedTomorrow}`;
   if (due - nowMs > 30 * MIN) out += `\n${L.preNote(fmtTime(due))}`;
-  const buttons = repeat === 'none' ? [[{ text: L.repeatBtn, callback_data: `r:${r.id}` }]] : [];
-  if (repeat !== 'none') out += `\n${L.repeatOn}`;
-  return api.send(user.id, out, buttons.length ? kb(buttons) : {});
+  if (parsed.raw) out += `\n\n<i>${L.heardShort}: «${esc(parsed.raw)}»</i>`;
+  const buttons = remButtons(L, r.id);
+  if (repeat === 'none') buttons.push([{ text: L.repeatBtn, callback_data: `r:${r.id}` }]);
+  else out += `\n${L.repeatOn}`;
+  return api.send(user.id, out, kb(buttons));
 }
 
 async function onCallback(cq, env, api, db, nowMs) {
@@ -268,6 +300,48 @@ async function onCallback(cq, env, api, db, nowMs) {
     await api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } });
     return setPetName(env, api, db, user, PET.defaultName);
   }
+  // ---------- Управление напоминанием ----------
+  if (/^(ra|re|rt|rm|rtm|rto|rd|rd1|rda):/.test(data)) {
+    const [act, idS, arg] = data.split(':');
+    const rem = await getRem(db, uid, Number(idS));
+    await api.answer(cq.id);
+    if (!rem) return api.edit(chatId, msgId, L.remGone);
+    const when = whenText(L, rem.due_at, nowMs);
+    if (act === 'ra') return api.send(uid, L.remActions(esc(rem.text), when), kb(remButtons(L, rem.id)));
+    if (act === 're') { await setPending(db, uid, { editRem: rem.id }, nowMs); return api.send(uid, L.editAsk); }
+    if (act === 'rt') return api.send(uid, `${esc(rem.text)}\n${L.timeAsk}`, kb([
+      [{ text: L.plus10, callback_data: `rm:${rem.id}:10` }, { text: L.plus60, callback_data: `rm:${rem.id}:60` }],
+      [{ text: L.tmrSame, callback_data: `rtm:${rem.id}` }],
+      [{ text: L.otherTime, callback_data: `rto:${rem.id}` }],
+    ]));
+    if (act === 'rm') {
+      const base = Math.max(nowMs, rem.active ? rem.due_at : nowMs);
+      await api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } });
+      return doMove(api, db, user, rem, base + Number(arg) * MIN, nowMs);
+    }
+    if (act === 'rtm') {
+      const l = toLocal(rem.due_at), n = toLocal(nowMs + 86400000);
+      const due = resolveDue({ date: { y: n.y, m: n.m, d: n.d }, hh: l.hh, mm: l.mm }, nowMs).due;
+      await api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } });
+      return doMove(api, db, user, rem, due, nowMs);
+    }
+    if (act === 'rto') { await setPending(db, uid, { retime: rem.id }, nowMs); return api.send(uid, L.timeTypeAsk); }
+    if (act === 'rd') {
+      if (rem.repeat !== 'none') return api.send(uid, L.delAskRepeat, kb([[{ text: L.delOnce, callback_data: `rd1:${rem.id}` }, { text: L.delAll, callback_data: `rda:${rem.id}` }]]));
+      await db.prepare('DELETE FROM reminders WHERE id = ?').bind(rem.id).run();
+      return api.edit(chatId, msgId, `${esc(rem.text)}\n${L.deleted}`);
+    }
+    if (act === 'rda') {
+      await db.prepare('DELETE FROM reminders WHERE id = ?').bind(rem.id).run();
+      return api.edit(chatId, msgId, `${esc(rem.text)}\n${L.deleted}`);
+    }
+    if (act === 'rd1') {
+      let next = nextOccurrence(rem.due_at, rem.repeat);
+      while (next <= nowMs) next = nextOccurrence(next, rem.repeat);
+      await db.prepare('UPDATE reminders SET due_at = ?, pre_sent = 0 WHERE id = ?').bind(next, rem.id).run();
+      return api.edit(chatId, msgId, `${esc(rem.text)}\n${L.skipped(whenText(L, next, nowMs))}`);
+    }
+  }
   // Заметка → поставить время
   if (data.startsWith('nt:')) {
     const note = await db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?').bind(Number(data.slice(3)), uid).first();
@@ -335,7 +409,7 @@ async function onCallback(cq, env, api, db, nowMs) {
     if ((await countRepeating(db, uid)) >= LIMITS.freeRepeating) return api.answer(cq.id, L.repeatLimit(LIMITS.freeRepeating));
     await db.prepare("UPDATE reminders SET repeat = 'daily' WHERE id = ? AND user_id = ?").bind(id, uid).run();
     await api.answer(cq.id);
-    return api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } })
+    return api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: remButtons(L, id) } })
       .then(() => api.send(uid, L.repeatOn));
   }
   // Сделано
@@ -348,7 +422,7 @@ async function onCallback(cq, env, api, db, nowMs) {
     const ownToday = user.own_day === day ? user.own_count : 0;
     const hour = Math.floor(nowMs / 3600000);
     const ownHour = user.own_hour === hour ? user.own_hour_count : 0;
-    const check = reminderXpAllowed({ xp_awarded: rem.last_done_due === due, due_at: due, created_at: rem.created_at }, nowMs, ownToday, ownHour);
+    const check = reminderXpAllowed({ xp_awarded: rem.last_done_due === due, no_xp: rem.no_xp, due_at: due, created_at: rem.created_at }, nowMs, ownToday, ownHour);
     await db.prepare('UPDATE reminders SET last_done_due = ? WHERE id = ?').bind(due, rem.id).run();
     let reply;
     if (check.ok) {
@@ -358,7 +432,7 @@ async function onCallback(cq, env, api, db, nowMs) {
       reply = L.doneXp(LIMITS.ownTaskXp) + (lu ? `\n\n${L.levelUp(lu.level, lu.rank)}` : '');
     } else reply = check.why === 'hour' ? L.doneNoXpHour : L.doneNoXp(check.why);
     await api.answer(cq.id, check.ok ? `+${LIMITS.ownTaskXp} XP` : '');
-    return api.edit(chatId, msgId, `${L.remind(esc(rem.text))}\n\n${reply}`);
+    return api.edit(chatId, msgId, `${L.remind(esc(rem.text))}\n\n${reply}`, kb([[{ text: L.laterBtn, callback_data: `rt:${rem.id}` }]]));
   }
   // Отложить на 10 минут
   if (data.startsWith('s:')) {
@@ -521,4 +595,29 @@ async function sendAdminUndo(api, db, admin, target, nowMs, editMsgId) {
   const text = L.adminUndoPick(`${esc(target.nick || target.name)} (${target.id})`, qs.length);
   const rows = qs.map(q => [{ text: `↩️ ${L.questNames[q.id]} · −${q.xp}`, callback_data: `u:${target.id}:${q.id}` }]);
   return editMsgId ? api.edit(admin.id, editMsgId, text, kb(rows)) : api.send(admin.id, text, kb(rows));
+}
+
+// ---------- Напоминания: общие помощники ----------
+const getRem = (db, uid, id) => db.prepare('SELECT * FROM reminders WHERE id = ? AND user_id = ?').bind(Number(id), uid).first();
+const remButtons = (L, id) => [[
+  { text: L.editBtn, callback_data: `re:${id}` }, { text: L.timeBtn, callback_data: `rt:${id}` }, { text: L.delBtn, callback_data: `rd:${id}` },
+]];
+export function whenText(L, due, nowMs) {
+  const d = dayKey(due), l = toLocal(due);
+  const day = d === dayKey(nowMs) ? L.today : d === dayKey(nowMs + 86400000) ? L.tomorrow : `${String(l.d).padStart(2, '0')}.${String(l.m).padStart(2, '0')}`;
+  return `${day}, ${fmtTime(due)}`;
+}
+async function doMove(api, db, user, rem, due, nowMs) {
+  const L = t(user.lang);
+  const moved = await moveReminder(db, rem, due, nowMs);
+  let out = `${esc(rem.text)}\n${L.moved(whenText(L, due, nowMs))}`;
+  if (moved.no_xp && !rem.no_xp) out += `\n${L.movedNoXp}`;
+  return api.send(user.id, out, kb(remButtons(L, rem.id)));
+}
+export async function sendReminderList(api, db, user, nowMs) {
+  const L = t(user.lang);
+  const { results } = await db.prepare('SELECT id, text, due_at, repeat FROM reminders WHERE user_id = ? AND active = 1 ORDER BY due_at LIMIT 30').bind(user.id).all();
+  if (!results.length) return api.send(user.id, L.remListEmpty);
+  const rows = results.map(r => [{ text: `${fmtTime(r.due_at)} · ${r.text}`.slice(0, 60), callback_data: `ra:${r.id}` }]);
+  return api.send(user.id, L.remList(results.length), kb(rows));
 }

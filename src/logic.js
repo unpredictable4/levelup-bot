@@ -118,13 +118,70 @@ export const LIMITS = {
 
 // Даёт ли выполненное напоминание XP
 export function reminderXpAllowed(rem, nowMs, ownXpToday, ownThisHour = 0) {
-  if (rem.xp_awarded) return { ok: false, why: 'already' };
+  if (rem.xp_awarded || rem.no_xp) return { ok: false, why: 'already' };
   if (ownXpToday >= LIMITS.ownTaskXpPerDay) return { ok: false, why: 'limit' };
   if (ownThisHour >= LIMITS.ownTaskPerHour) return { ok: false, why: 'hour' };
   if (rem.due_at - rem.created_at < LIMITS.minLeadMs) return { ok: false, why: 'lead' };
   if (Math.abs(nowMs - rem.due_at) > LIMITS.windowMs) return { ok: false, why: 'window' };
   return { ok: true };
 }
+
+// ---------- Короткий текст напоминания ----------
+// Эмодзи по типу дела и чистка «что нужно / kerak» — запасной путь, если AI недоступен.
+const EMOJI = [
+  [/(позвон|звонок|созвон|qo'ng'iroq|qongiroq|telefon qil|call)/i, '📞'],
+  [/(купи|покуп|магазин|продукт|sotib ol|xarid|bozor|do'kon)/i, '🛒'],
+  [/(пробеж|бег|yugur|run)/i, '🏃'],
+  [/(зал|трениров|спорт|отжим|присед|sport|zal|mashq|trenir)/i, '🏋️'],
+  [/(чита|книг|kitob|o'qi)/i, '📚'],
+  [/(встреч|uchrashuv|majlis|yig'ilish|митинг|meeting)/i, '🤝'],
+  [/(врач|доктор|лекарств|таблет|doktor|shifokor|dori)/i, '💊'],
+  [/(вод[аыу]|suv)/i, '💧'],
+  [/(оплат|заплат|плат[её]ж|счёт|кредит|to'la|tola|kredit|pul)/i, '💳'],
+  [/(урок|учеб|курс|английск|экзамен|dars|kurs|ingliz|imtihon)/i, '🎓'],
+  [/(день рожден|tug'ilgan kun|tugilgan kun)/i, '🎂'],
+  [/(намаз|namoz)/i, '🕌'],
+  [/(спать|сон|uxla)/i, '😴'],
+  [/(обед|ужин|завтрак|ед[ау]|ovqat|nonushta|tushlik|kechki ovqat)/i, '🍽️'],
+  [/(монтаж|montaj|видео|video|съёмк|съемк|s'yomka)/i, '🎬'],
+  [/(почт|письм|email|xat)/i, '✉️'],
+];
+export const hasEmoji = s => /^\p{Extended_Pictographic}/u.test(String(s || '').trim());
+export function emojiFor(text) {
+  for (const [re, e] of EMOJI) if (re.test(text)) return e;
+  return '⏰';
+}
+export function tidyTitle(text) {
+  let t = String(text || '').trim()
+    .replace(/^(?:(?:что|чтобы|мне|нам|нужно|надо|необходимо|не\s+забыть(?:\s+бы)?|бы)\s+)+/i, '')
+    .replace(/\s+(?:kerakligini|kerak(?:ligi)?|lozim)$/i, '')
+    .replace(/ishim(?=\s|$)/i, 'ish')
+    .replace(/\s+/g, ' ').trim();
+  if (!t) t = String(text || '').trim();
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return hasEmoji(t) ? t : `${emojiFor(t)} ${t}`;
+}
+
+// ---------- Сезоны ----------
+// Сезон 1 — с 15 декабря 2026 до 1 апреля 2027 (Ташкент). Дальше — по кварталам: апр–июн (2), июл–сен (3)...
+const SEASON1 = { start: fromLocal(2026, 12, 15), end: fromLocal(2027, 4, 1) };
+export const SEASON_NAMES = {
+  uz: ['Qish', 'Bahor', 'Yoz', 'Kuz'], ru: ['Зима', 'Весна', 'Лето', 'Осень'],
+};
+export function seasonFor(ms) {
+  if (ms < SEASON1.end) return { id: 1, start: SEASON1.start, end: SEASON1.end, q: 0 };
+  const l = toLocal(ms);
+  const qIndex = (l.y - 2027) * 4 + Math.floor((l.m - 1) / 3) - 1; // апр-июн 2027 → 0
+  const startM = Math.floor((l.m - 1) / 3) * 3 + 1;
+  const start = fromLocal(l.y, startM, 1);
+  const end = startM === 10 ? fromLocal(l.y + 1, 1, 1) : fromLocal(l.y, startM + 3, 1);
+  return { id: 2 + qIndex, start, end, q: Math.floor((l.m - 1) / 3) };
+}
+export const seasonName = (lang, id) => {
+  if (!(id >= 1)) return "—";
+  const s = id === 1 ? { q: 0, y: 2027 } : { q: (id - 2 + 1) % 4, y: 2027 + Math.floor((id - 2 + 1) / 4) };
+  return `${(SEASON_NAMES[lang] || SEASON_NAMES.ru)[s.q]} ${s.y}`;
+};
 
 // ---------- Питомец ----------
 

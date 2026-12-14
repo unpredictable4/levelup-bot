@@ -61,16 +61,16 @@ button{font:inherit;color:inherit}
 .note{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line);font-size:15px}
 .note span{flex:1;min-width:0;overflow-wrap:anywhere}
 .del{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--dim);margin-right:-10px}
-.fab{position:fixed;right:20px;bottom:104px;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;z-index:20;
+.mic{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;flex-shrink:0;
   background:radial-gradient(120% 100% at 30% 15%,#ffc08a,#ff8a3d 55%,#d9581a);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 12px 28px rgba(255,122,46,.45)}
 nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:448px;margin:0 auto;height:70px;border-radius:35px;display:flex;align-items:center;justify-content:space-around;z-index:20;
   background:rgba(28,30,36,.72);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 20px 40px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
-nav button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--dim);min-width:72px;min-height:56px;justify-content:center}
-nav button.on{color:var(--text);font-weight:600}
+nav button[data-v]{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--dim);min-width:64px;min-height:56px;justify-content:center}
+nav button[data-v].on{color:var(--text);font-weight:600}
 nav button i{width:4px;height:4px;border-radius:50%} nav button.on i{background:var(--xp)}
 .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--xp);color:#1a0d05;padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;white-space:nowrap}
 .toast.show{opacity:1}
-.undo{position:fixed;left:16px;right:16px;max-width:448px;margin:0 auto;bottom:178px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 18px;z-index:30;
+.undo{position:fixed;left:16px;right:16px;max-width:448px;margin:0 auto;bottom:100px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 18px;z-index:30;
   background:rgba(30,32,38,.94);border:1px solid rgba(255,255,255,.12);box-shadow:0 16px 32px rgba(0,0,0,.6);font-size:14px;transform:translateY(20px);opacity:0;pointer-events:none;transition:all .25s}
 .undo.show{transform:none;opacity:1;pointer-events:auto}
 .undo button{all:unset;cursor:pointer;height:38px;padding:0 14px;border-radius:19px;background:rgba(255,154,77,.18);color:var(--xp2);font-weight:600;display:flex;align-items:center}
@@ -141,6 +141,44 @@ h1{font-size:24px;font-weight:600;letter-spacing:-.4px;margin:0}
 .lvlup .t3{position:relative;font-size:15px;color:var(--muted)}
 .lvlup .pet{position:relative;animation:grow 1s cubic-bezier(.3,1.6,.5,1)}
 @keyframes grow{0%{transform:scale(.4)}100%{transform:scale(1)}}
+/* v3 */
+.rem{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:12px;min-height:54px;border-top:1px solid var(--line);font-size:15px}
+.rem.done .t2{color:var(--dim);text-decoration:line-through}
+.rem .chev{color:#6b717c;flex-shrink:0}
+.tabs{display:flex;padding:4px;border-radius:99px;margin:6px 0 4px}
+.tabs button{all:unset;cursor:pointer;flex:1;height:40px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--dim)}
+.tabs button.on{background:rgba(255,255,255,.16);color:var(--text)}
+.pod{all:unset;cursor:pointer;box-sizing:border-box;color:var(--text)}
+.row{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:12px;height:54px;padding:0 14px;font-size:15px}
+.row .pp{width:34px;height:34px;display:flex;align-items:flex-end;justify-content:center;flex-shrink:0}
+.crown{display:inline-block;vertical-align:-1px;margin-left:5px}
+.seasonbar{border-radius:22px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.seasonbar b{font-family:Fredoka,sans-serif;font-weight:700;font-size:20px;display:block}
+.trophies{display:flex;gap:10px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.tro{flex:0 0 112px;border-radius:22px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;position:relative;overflow:hidden}
+.tro .ic{width:56px;height:56px;border-radius:18px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 10px 20px rgba(0,0,0,.4)}
+.tro b{font-size:13px;line-height:1.3} .tro small{font-size:11px;color:var(--muted);line-height:1.3}
+.tro i{font-style:normal;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:600}
+.holo{background:linear-gradient(110deg,#8fa8ff,#c9a8ff,#ffb3cc,#ffd58a,#8fa8ff);background-size:200% 100%;animation:shine 6s linear infinite}
+@keyframes shine{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+.champ{position:absolute;top:14px;left:14px;padding:5px 10px;border-radius:99px;font-size:11px;font-weight:700;color:#1a0d05}
+.hist{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line);font-size:15px}
+.back{position:sticky;top:0}
+.bs{position:fixed;inset:0;z-index:55;display:none}
+.bs.show{display:block}
+.bs .dim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.bs .pane{position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;border-radius:30px 30px 0 0;padding:10px 18px calc(24px + env(safe-area-inset-bottom));background:#15171c;border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);display:flex;flex-direction:column;gap:14px;animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.bs .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);align-self:center}
+.bs .lbl{font-size:12px;color:var(--muted);letter-spacing:.5px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips button{all:unset;cursor:pointer;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
+.acts{display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.acts button{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:54px;padding:0 16px;font-size:15px;border-top:1px solid var(--line)}
+.acts button:first-child{border-top:none}
+.acts .red{color:#ff7aa8}
+.bs input[type=datetime-local],.bs textarea{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:16px;padding:12px 14px;color-scheme:dark}
+.bs textarea{min-height:72px;resize:none}
 </style>
 </head>
 <body>
@@ -149,9 +187,9 @@ h1{font-size:24px;font-weight:600;letter-spacing:-.4px;margin:0}
 <main id="app"><div class="err">…</div></main>
 <div class="toast" id="toast"></div>
 <div class="undo" id="undo"><span id="undoTx"></span><button id="undoBtn" type="button"></button></div>
-<button class="fab btn" id="fab" type="button" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <nav id="nav" hidden>
 <button data-v="home" class="on" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span data-t="home"></span><i></i></button>
+<button class="mic btn" id="mic" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button data-v="league" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg><span data-t="league"></span><i></i></button>
 <button data-v="profile" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span data-t="profile"></span><i></i></button>
 </nav>
@@ -162,6 +200,7 @@ h1{font-size:24px;font-weight:600;letter-spacing:-.4px;margin:0}
 <div class="foot" id="recFoot"></div>
 </section>
 <section class="lvlup" id="lvlup" role="dialog" aria-modal="true"></section>
+<section class="bs" id="bs" role="dialog" aria-modal="true"><div class="dim" id="bsDim"></div><div class="pane" id="bsPane"></div></section>
 <script>
 const TG = window.Telegram && Telegram.WebApp;
 if (TG) { TG.ready(); TG.expand(); try { TG.setHeaderColor('#000000'); TG.setBackgroundColor('#000000'); TG.setBottomBarColor && TG.setBottomBarColor('#000000'); } catch (e) {} }
@@ -186,6 +225,14 @@ const TX = {
     askChatHint: 'Savol bot chatida. Javob ber — eslatma saqlanadi.', toChat: 'Chatga oʻtish', failed: 'Tushunmadim 🙈', failedHint: 'Yana bir marta, aniqroq ayt.', retry: 'Qayta',
     noMic: 'Mikrofon ishlamadi. Ovozli xabarni bot chatiga yuboring 🎙', newLevel: 'YANGI DARAJA', evolved: n => `${n} rivojlandi! Yangi rang:`, cool: 'Zoʻr!',
     remindAt: t => `${t} da eslataman, 15 daqiqa oldin ham.`,
+    move: 'KOʻCHIRISH', plus10: '+10 daq', plus60: '+1 soat', tmr: 'Ertaga', own: '🕐 Oʻzi', editText: 'Matnni oʻzgartirish', del: 'Oʻchirish', close: 'Yopish',
+    delOne: 'Faqat navbatdagisini', delAll: 'Butun takrorni', saveTime: 'Saqlash', moved: 'Koʻchirildi ✅', removed: 'Oʻchirildi 🗑', noXpAgain: 'Bajarilgan edi — qayta XP berilmaydi',
+    past: 'Bu vaqt oʻtib ketgan', doneLbl: 'bajarildi', tapRem: 'Bossang — oʻzgartirish yoki oʻchirish',
+    week: 'Hafta', season: 'Mavsum · butun dunyo', daysLeft: 'kun qoldi', allPlayers: 'barcha oʻyinchilar', crownHint: 'Hafta gʻolibi 👑 tojni 7 kunga oladi',
+    top10Hint: 'Mavsum top-10 i kubokni abadiy oladi', youPlace: (p, t) => p ? `Sen dunyoda ${p}-oʻrindasan (${t} oʻyinchi)` : 'Mavsumda hali ochko yoʻq — vazifa bajar!',
+    player: 'Oʻyinchi profili', trophies: 'Kuboklar', forever: 'dunyo — abadiy', noTrophies: 'Hali kubok yoʻq. Haftada 1-oʻrin yoki mavsum top-10 — va kubok shu yerda.',
+    week1: 'Hafta top-1', champ: 'Dunyo chempioni', topN: n => `Dunyo top-${n}`, place: n => `${n}-oʻrin`, leftDays: n => `${n} kundan keyin yoʻqoladi`, foreverTag: 'abadiy',
+    quests2: 'Vazifalar', world: 'Dunyoda', history: 'Mavsumlar tarixi', now: 'davom etyapti', champGlow: '✦ Chempion nuri', seasonPts: 'Mavsum ochkosi', back: 'Orqaga',
     q: { push: 'Otjimaniye', squat: "O'tirib-turish", read: "Kitob o'qish", words: "Yangi so'zlar", water: 'Suv', speech: 'Nutq mashqi', run: 'Yugurish' },
     u: { reps: 'marta', pages: 'bet', words: 'ta', glasses: 'stakan', min: 'daq', km: 'km' },
     lg: { bronze: 'Bronza', silver: 'Kumush', gold: 'Oltin', platinum: 'Platina', diamond: 'Olmos', monarch: 'Monarx' } },
@@ -206,6 +253,14 @@ const TX = {
     askChatHint: 'Вопрос в чате бота. Ответь — и напоминание сохранится.', toChat: 'Перейти в чат', failed: 'Не понял 🙈', failedHint: 'Скажи ещё раз, чуть чётче.', retry: 'Ещё раз',
     noMic: 'Микрофон не включился. Отправь голосовое в чат бота 🎙', newLevel: 'НОВЫЙ УРОВЕНЬ', evolved: n => `${n} эволюционировал! Новый ранг:`, cool: 'Круто!',
     remindAt: t => `Напомню в ${t} и ещё за 15 минут.`,
+    move: 'ПЕРЕНЕСТИ', plus10: '+10 мин', plus60: '+1 час', tmr: 'Завтра', own: '🕐 Своё', editText: 'Изменить текст', del: 'Удалить', close: 'Закрыть',
+    delOne: 'Только ближайшее', delAll: 'Всё повторение', saveTime: 'Сохранить', moved: 'Перенёс ✅', removed: 'Удалил 🗑', noXpAgain: 'Уже было выполнено — XP второй раз не дадут',
+    past: 'Это время уже прошло', doneLbl: 'выполнено', tapRem: 'Нажми — изменить или удалить',
+    week: 'Неделя', season: 'Сезон · весь мир', daysLeft: 'дней осталось', allPlayers: 'все игроки', crownHint: 'Победитель недели получает 👑 на 7 дней',
+    top10Hint: 'Топ-10 сезона получают трофей навсегда', youPlace: (p, t) => p ? `Ты ${p}-й в мире из ${t}` : 'В сезоне пока нет очков — выполни квест!',
+    player: 'Профиль игрока', trophies: 'Трофеи', forever: 'мировые — навсегда', noTrophies: 'Трофеев пока нет. 1-е место за неделю или топ-10 сезона — и трофей появится здесь.',
+    week1: 'Топ-1 недели', champ: 'Чемпион мира', topN: n => `Топ-${n} мира`, place: n => `${n}-е место`, leftDays: n => `исчезнет через ${n} дн.`, foreverTag: 'навсегда',
+    quests2: 'Квестов', world: 'В мире', history: 'История сезонов', now: 'идёт', champGlow: '✦ Свечение чемпиона', seasonPts: 'Очки сезона', back: 'Назад',
     q: { push: 'Отжимания', squat: 'Приседания', read: 'Чтение', words: 'Новые слова', water: 'Вода', speech: 'Тренировка речи', run: 'Пробежка' },
     u: { reps: 'раз', pages: 'стр.', words: 'шт.', glasses: 'стак.', min: 'мин', km: 'км' },
     lg: { bronze: 'Бронза', silver: 'Серебро', gold: 'Золото', platinum: 'Платина', diamond: 'Алмаз', monarch: 'Монарх' } },
@@ -299,7 +354,7 @@ function renderHome() {
       <span class="x">+${q.xp}</span><span class="chk">${q.done ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0b0d14" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span></button>`).join('')}
   </div>
   <div class="card glass"><h3>${L.rem}</h3>
-    ${m.reminders.length ? m.reminders.map(r => `<div class="rem"><span class="tm"><b>${r.time}</b><small>${r.today ? L.today : r.date}</small></span><span class="t2">${esc(r.text)}</span>${r.repeat !== 'none' ? `<span class="rp">${L.daily}</span>` : ''}</div>`).join('')
+    ${m.reminders.length ? m.reminders.map(r => `<button class="rem ${r.done ? 'done' : ''}" type="button" data-rem="${r.id}"><span class="tm"><b>${r.time}</b><small>${r.done ? L.doneLbl : r.today ? L.today : r.tomorrow ? L.tomorrow : r.date}</small></span><span class="t2">${esc(r.text)}</span>${r.repeat !== 'none' ? `<span class="rp">${L.daily}</span>` : ''}<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')
       : `<div class="empty"><div>${L.noRem}</div><b>${L.ex}</b><small>${L.exHint}</small></div>`}
   </div>
   ${m.notes.length ? `<div class="card glass"><h3>${L.notes}<span>${m.notes.length}</span></h3>
@@ -307,6 +362,48 @@ function renderHome() {
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => doQuest(b.dataset.q, b));
   document.querySelectorAll('[data-note]').forEach(b => b.onclick = async () => { b.closest('.note').style.opacity = .4; try { ME = (await call('/api/notes/delete', { id: b.dataset.note })).me; renderHome(); } catch (e) { toast(e.message); } });
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+  document.querySelectorAll('[data-rem]').forEach(b => b.onclick = () => remSheet(ME.reminders.find(r => String(r.id) === b.dataset.rem)));
+}
+
+// ---------- Панель напоминания: перенести / изменить / удалить ----------
+function openBs(html) { $('#bsPane').innerHTML = `<div class="grab"></div>${html}`; $('#bs').classList.add('show'); }
+function closeBs() { $('#bs').classList.remove('show'); }
+$('#bsDim').onclick = closeBs;
+const pad = n => String(n).padStart(2, '0');
+function remSheet(r) {
+  if (!r) return;
+  const day = r.done ? L.doneLbl : r.today ? L.today : r.tomorrow ? L.tomorrow : r.date;
+  const d = new Date(Date.now() + 36e5);
+  const defAt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+  openBs(`<div style="display:flex;align-items:center;gap:14px"><div style="display:flex;flex-direction:column;align-items:center;width:64px"><small style="font-size:12px;color:var(--dim)">${day}</small><b style="font-size:24px;font-weight:600;color:var(--acc2)">${r.time}</b></div>
+    <div style="flex:1;font-size:18px;font-weight:600;line-height:1.3">${esc(r.text)}</div></div>
+    ${r.heard ? `<div style="font-size:13px;color:var(--dim)">${L.heard}: «${esc(r.heard)}»</div>` : ''}
+    <div class="lbl">${L.move}</div>
+    <div class="chips"><button type="button" data-mv="10">${L.plus10}</button><button type="button" data-mv="60">${L.plus60}</button><button type="button" data-mv="tmr">${L.tmr}</button><button type="button" data-mv="own" style="color:var(--xp2)">${L.own}</button></div>
+    <div id="ownBox" hidden style="display:flex;gap:8px"><input type="datetime-local" id="ownAt" value="${defAt}"><button class="btn" type="button" id="ownSave" style="padding:0 16px;border-radius:14px;background:rgba(255,154,77,.18);color:var(--xp2);font-weight:600">${L.saveTime}</button></div>
+    <div id="editBox" hidden><textarea id="editTx" maxlength="120">${esc(r.text)}</textarea><div class="btns" style="margin-top:8px"><button class="b-pri" type="button" id="editSave">${L.save}</button></div></div>
+    <div class="acts" id="acts"><button type="button" id="aEdit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>${L.editText}</button>
+      ${r.repeat !== 'none' ? `<button type="button" class="red" data-del="one"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>${L.del}: ${L.delOne}</button><button type="button" class="red" data-del="all"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>${L.del}: ${L.delAll}</button>`
+        : `<button type="button" class="red" data-del="all"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>${L.del}</button>`}</div>
+    <button class="btn" type="button" id="bsClose" style="height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--muted)">${L.close}</button>`);
+  const act = async body => {
+    try {
+      const j = await call('/api/reminder', { id: r.id, ...body });
+      ME = j.me; closeBs(); renderHome(); haptic('ok');
+      toast(body.action === 'delete' ? L.removed : body.action === 'move' ? (j.noXp ? L.noXpAgain : L.moved) : L.saved);
+    } catch (e) { toast(e.message === 'past' ? L.past : e.message); }
+  };
+  document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+    const v = b.dataset.mv;
+    if (v === 'own') { $('#ownBox').hidden = false; $('#ownBox').style.display = 'flex'; return; }
+    act(v === 'tmr' ? { action: 'move', tomorrow: true } : { action: 'move', minutes: Number(v) });
+  });
+  $('#ownSave').onclick = () => act({ action: 'move', at: $('#ownAt').value });
+  $('#aEdit').onclick = () => { $('#editBox').hidden = false; $('#acts').hidden = true; $('#editTx').focus(); };
+  $('#editSave').onclick = () => act({ action: 'text', text: $('#editTx').value });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => act({ action: 'delete', scope: b.dataset.del }));
+  $('#bsClose').onclick = closeBs;
+  $('#ownBox').style.display = 'none';
 }
 
 let undoT = null, lastQ = null;
@@ -416,25 +513,94 @@ function showResult(j) {
   const f = $('#fin'); if (f) f.onclick = () => { closeSheet(); if (VIEW === 'home') renderHome(); };
   const c = $('#toChat'); if (c) c.onclick = () => TG ? TG.close() : closeSheet();
 }
-$('#fab').onclick = startRec;
+$('#mic').onclick = startRec;
 
 // ---------- Лига ----------
+let LTAB = 'week';
+const CROWN = (w = 14, c = '#ffc46b') => `<svg class="crown" width="${w}" height="${Math.round(w * .77)}" viewBox="0 0 26 20" aria-hidden="true"><path d="M2 18h22L22 6l-5 5-4-9-4 9-5-5z" fill="${c}"/></svg>`;
+const fmtN = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 async function renderLeague() {
   $('#app').innerHTML = '<div class="err">…</div>';
-  const j = await call('/api/league');
-  const ms = j.members, left = Math.max(0, j.endsAt - Date.now());
-  const d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5);
+  const season = LTAB === 'season';
+  const j = await call('/api/league' + (season ? '?scope=season' : ''));
+  const ms = j.members;
   const p = i => ms[i] || null;
-  const pod = (m, i, size, hgt, border) => m ? `<div class="pod">${i === 0 ? '<svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M2 18h22L22 6l-5 5-4-9-4 9-5-5z" fill="#ffc46b"/></svg>' : ''}
-      ${avatar(m.photo, m.name, size, `border:3px solid ${border};`)}<span>${esc(m.name)}</span>
-      <div class="step" style="width:${size + 24}px;height:${hgt}px"><b style="font-size:${i === 0 ? 24 : 18}px;${i === 0 ? 'color:#ffc46b' : ''}">${i + 1}</b><span>${m.points} XP</span></div></div>` : '';
+  const pod = (m, i, size, hgt, ring) => m ? `<button class="pod" type="button" data-pl="${m.id}" style="display:flex;flex-direction:column;align-items:center;gap:6px;width:104px">${i === 0 ? CROWN(26) : ''}
+      <span style="height:${size + 6}px;display:flex;align-items:flex-end">${petSvg({ color: m.pet.color, mood: i === 0 ? 'happy' : 'normal', rank: m.pet.rank, size, label: m.name })}</span>
+      <span style="font-size:13px;font-weight:600;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.me ? L.you : m.name)}</span>
+      <span class="step" style="width:100%;height:${hgt}px;background:linear-gradient(180deg,${ring},rgba(255,255,255,.03))"><b style="font-size:${i === 0 ? 26 : 20}px;${i === 0 ? 'color:#ffc46b' : ''}">${i + 1}</b><span>${fmtN(m.points)} XP</span></span></button>` : '';
+  const row = m => `<button class="row ${m.me ? 'me' : ''}" type="button" data-pl="${m.id}"><span class="n">${m.place}</span><span class="pp">${petSvg({ color: m.pet.color, rank: m.pet.rank, size: 30 })}</span><span class="nm">${m.me ? L.you + ' · ' : ''}${esc(m.name)}${m.crown ? CROWN() : ''}</span><span class="pt">${fmtN(m.points)}</span></button>`;
+  let body;
+  if (!season) {
+    const left = Math.max(0, j.endsAt - Date.now()), d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5);
+    body = `<div class="podium">${pod(p(1), 1, 58, 62, 'rgba(201,209,223,.22)')}${pod(p(0), 0, 76, 84, 'rgba(255,196,107,.28)')}${pod(p(2), 2, 54, 48, 'rgba(212,154,106,.22)')}</div>
+    <div class="card glass" style="padding:4px 0;overflow:hidden">
+      ${ms.slice(3).map((m, k) => `${k === 2 ? `<div class="zone"><i></i>${L.top5}<i></i></div>` : ''}${row(m)}`).join('') || `<div class="row" style="cursor:default"><span class="nm" style="color:var(--muted)">—</span></div>`}
+    </div>
+    <div class="sub">${L.crownHint} · ${L.ends} ${d}d ${h}h</div>`;
+  } else {
+    const days = Math.max(0, Math.ceil((j.season.endsAt - Date.now()) / 864e5));
+    const inTop = ms.some(m => m.me);
+    body = `<div class="seasonbar glass"><div><b>${esc(j.season.name)}</b><span style="font-size:12px;color:var(--muted)">${L.allPlayers}</span></div>
+      <div style="text-align:right"><span style="font-size:22px;font-weight:300">${days}</span><br><span style="font-size:11px;color:var(--muted)">${L.daysLeft}</span></div></div>
+    <div class="podium">${pod(p(1), 1, 58, 62, 'rgba(201,209,223,.22)')}${pod(p(0), 0, 76, 84, 'rgba(255,196,107,.28)')}${pod(p(2), 2, 54, 48, 'rgba(212,154,106,.22)')}</div>
+    <div class="card glass" style="padding:4px 0;overflow:hidden">
+      ${ms.slice(3).map(row).join('')}
+      ${!inTop && j.me.place ? `<div style="text-align:center;font-size:14px;color:#6b717c;line-height:18px">· · ·</div>${row({ id: ME.id, place: j.me.place, name: j.me.name, points: j.me.points, me: true, pet: j.me.pet })}` : ''}
+      ${!ms.length ? `<div class="row" style="cursor:default"><span class="nm" style="color:var(--muted)">—</span></div>` : ''}
+    </div>
+    <div class="sub">${L.youPlace(j.me.place, j.me.total)}<br>${L.top10Hint}</div>`;
+  }
   $('#app').innerHTML = `
-  <div class="top"><h1>${L.weekLeague}</h1><span class="pill p-acc">${L.lg[j.league]}</span></div>
-  <div class="podium">${pod(p(1), 1, 60, 56, '#c9d1df')}${pod(p(0), 0, 74, 74, '#ffc46b')}${pod(p(2), 2, 60, 44, '#d49a6a')}</div>
-  <div class="card glass" style="padding:6px 0;overflow:hidden">
-    ${ms.slice(3).map((m, k) => `${k === 2 ? `<div class="zone"><i></i>${L.top5}<i></i></div>` : ''}<div class="row ${m.me ? 'me' : ''}"><span class="n">${m.place}</span>${avatar(m.photo, m.name, 32)}<span class="nm">${m.me ? L.you + ' · ' : ''}${esc(m.name)}</span><span class="pt">${m.points}</span></div>`).join('') || `<div class="row"><span class="nm" style="color:var(--muted)">—</span></div>`}
-  </div>
-  <div class="sub">${L.ends} ${d}d ${h}h · ${ms.length} ${L.players}</div>`;
+  <div class="top"><h1>${L.league}</h1><span class="pill p-acc">${season ? esc(j.season.name) : L.lg[j.league]}</span></div>
+  <div class="tabs glass" role="tablist"><button type="button" role="tab" data-tab="week" class="${season ? '' : 'on'}" aria-selected="${!season}">${L.week}</button><button type="button" role="tab" data-tab="season" class="${season ? 'on' : ''}" aria-selected="${season}">${L.season}</button></div>
+  ${body}`;
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { LTAB = b.dataset.tab; renderLeague().catch(e => toast(e.message)); });
+  document.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => openPlayer(b.dataset.pl));
+}
+
+// ---------- Профиль игрока (и трофеи) ----------
+const MEDAL = s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h4l1 5-3 2zM17 2h-4l-1 5 3 2z" fill="#fff" opacity=".85"/><circle cx="12" cy="15" r="6.5" fill="#fff"/><path d="M12 11.5l1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z" fill="#7d55e0"/></svg>`;
+const STAR = s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="#fff"/></svg>`;
+function trophyCard(x) {
+  if (x.kind === 'week1') {
+    const days = Math.max(1, Math.ceil((x.expires_at - Date.now()) / 864e5));
+    return `<div class="tro glass"><div class="ic" style="background:radial-gradient(120% 100% at 30% 15%,#ffe2a8,#ffc46b 55%,#d98d1f)">${CROWN(32, '#fff')}</div><b>${L.week1}</b><small>${L.lg[x.league] || ''}</small><i style="background:rgba(255,196,107,.16);color:#ffd58a">${L.leftDays(days)}</i></div>`;
+  }
+  const champ = x.place === 1;
+  return `<div class="tro glass"><div class="ic" style="background:${champ ? 'linear-gradient(135deg,#8fa8ff,#b48cff 50%,#ff7aa8)' : 'linear-gradient(135deg,#6f86ff,#3c47b8)'}">${champ ? MEDAL(30) : STAR(28)}</div>
+    <b>${champ ? L.champ : x.place <= 3 ? L.place(x.place) + ' · ' + L.world.toLowerCase() : L.topN(10)}</b><small>${esc(x.seasonName || '')}</small><i style="background:rgba(180,140,255,.18);color:#d9c6ff">${L.foreverTag}</i></div>`;
+}
+function trophiesBlock(pl) {
+  const live = pl.season.place && pl.season.place <= 10 ? `<div class="tro glass"><div class="ic" style="background:linear-gradient(135deg,#6f86ff,#3c47b8)">${STAR(28)}</div><b>${L.topN(10)}</b><small>${esc(pl.season.name)}</small><i style="background:rgba(143,168,255,.16);color:var(--acc2)">${L.now} · ${pl.season.place}</i></div>` : '';
+  const items = pl.trophies.map(trophyCard).join('') + live;
+  return `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:16px 4px 8px"><span style="font-size:17px;font-weight:600">${L.trophies}</span><span style="font-size:12px;color:var(--dim)">${L.forever}</span></div>
+    ${items ? `<div class="trophies">${items}</div>` : `<div class="card glass" style="margin-top:0"><div class="hint">${L.noTrophies}</div></div>`}`;
+}
+let BACK = 'league';
+async function openPlayer(id) {
+  BACK = VIEW; VIEW = 'player';
+  $('#app').innerHTML = '<div class="err">…</div>';
+  window.scrollTo(0, 0);
+  try {
+    const pl = await call('/api/player?id=' + encodeURIComponent(id));
+    const champion = pl.trophies.some(x => x.kind === 'season' && x.place <= 3);
+    $('#app').innerHTML = `
+    <div class="top"><button class="rbtn glass btn" type="button" id="plBack" aria-label="${L.back}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b style="font-size:15px">${L.player}</b><span style="width:44px"></span></div>
+    <div style="display:flex;align-items:center;gap:14px;margin-top:10px">${avatar(pl.photo, pl.name, 64, pl.trophies.some(x => x.kind === 'week1') ? 'border:2px solid #ffc46b' : '')}
+      <div><div style="font-size:24px;font-weight:600;letter-spacing:-.4px">${esc(pl.name)}${pl.trophies.some(x => x.kind === 'week1') ? CROWN(22) : ''}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px">${L.lvl} ${pl.level} · ${L.rank} ${pl.rank} · ${L.lg[pl.league]}</div></div></div>
+    <div class="petcard glass" style="margin-top:12px;position:relative;overflow:hidden">${champion ? `<span class="champ holo">${L.champGlow}</span>` : ''}
+      <div class="petbox" style="height:190px;${champion ? 'margin-top:18px' : ''}">${petSvg({ color: pl.pet.color, mood: pl.pet.mood, rank: champion ? 'S' : pl.rank, size: 165, label: pl.pet.name })}</div>
+      <div class="petname"><b>${esc(pl.pet.name)}</b><span class="lvl">${L.rank} ${pl.rank}</span></div>
+      <div class="mood">${L.mood[pl.pet.mood]} · ${pl.pet.food}%</div></div>
+    ${trophiesBlock(pl)}
+    <div class="card glass" style="padding:14px"><div class="grid"><div class="st">${L.streak}<b>${pl.streak}</b></div><div class="st">${L.quests2}<b>${pl.quests}</b></div><div class="st">${L.world}<b>${pl.season.place ? '#' + pl.season.place : '—'}</b></div></div></div>
+    <div class="card glass" style="padding:14px 16px 6px"><h3 style="margin-top:0">${L.history}</h3>
+      <div class="hist"><span style="flex:1">${esc(pl.season.name)}</span><span style="font-weight:600;color:var(--acc2)">${L.now}${pl.season.place ? ' · #' + pl.season.place : ''}</span></div>
+      ${pl.history.map(h => `<div class="hist"><span style="flex:1">${esc(h.name)}</span><span style="font-weight:600;color:#d9c6ff">${h.place ? '#' + h.place : '—'}</span></div>`).join('')}</div>`;
+    $('#plBack').onclick = () => show(BACK === 'player' ? 'league' : BACK);
+  } catch (e) { $('#app').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
 // ---------- Профиль ----------
@@ -453,6 +619,7 @@ function renderProfile() {
     <div class="hint">${L.color}</div>
     <div class="colors">${Object.keys(COLORS).filter(c => c !== 'gray').map(c => `<button class="cl btn ${c === m.pet.color ? 'on' : ''}" type="button" data-c="${c}" aria-label="${c}" aria-pressed="${c === m.pet.color}" style="background-color:${COLORS[c][1]}"></button>`).join('')}</div>
   </div>
+  <div id="myTro"></div>
   <div class="card glass" style="padding:14px"><h3 style="margin-top:0">${L.stats}</h3>
     <div class="grid"><div class="st">${L.level}<b>${m.level}</b></div><div class="st">${L.totalXp}<b>${m.xp}</b></div><div class="st">${L.streak}<b>${m.streak}</b></div></div></div>
   <div class="card glass" style="padding:14px 18px"><h3 style="margin-top:0">${L.rankPath}</h3>
@@ -469,12 +636,13 @@ function renderProfile() {
     try { ME = (await call('/api/settings', { petName: v })).me; toast(L.saved); renderProfile(); } catch (e) { toast(e.message); }
   };
   document.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => { try { ME = (await call('/api/settings', { petColor: b.dataset.c })).me; haptic('light'); renderProfile(); } catch (e) { toast(e.message); } });
+  call('/api/player?id=' + ME.id).then(pl => { const el = $('#myTro'); if (el && VIEW === 'profile') el.innerHTML = trophiesBlock(pl); }).catch(() => {});
 }
 
 async function show(v) {
   VIEW = v;
   document.querySelectorAll('nav button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  $('#fab').hidden = v !== 'home';
+  closeBs();
   try {
     if (v === 'home') { ME = await call('/api/me'); renderHome(); }
     if (v === 'league') await renderLeague();
@@ -488,8 +656,8 @@ async function show(v) {
   catch (e) { const lang = (TG && TG.initDataUnsafe && TG.initDataUnsafe.user && TG.initDataUnsafe.user.language_code) === 'ru' ? 'ru' : 'uz'; L = TX[lang];
     $('#app').innerHTML = `<div class="err">${e.message === 'start_bot' ? L.start : e.message === 'consent' ? L.consent : L.auth}</div>`; return; }
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = L[el.dataset.t]);
-  $('#fab').setAttribute('aria-label', L.speak);
-  $('#nav').hidden = false; $('#fab').hidden = false;
+  $('#mic').setAttribute('aria-label', L.speak);
+  $('#nav').hidden = false;
   document.querySelectorAll('nav button[data-v]').forEach(b => b.onclick = () => show(b.dataset.v));
   renderHome();
 })();

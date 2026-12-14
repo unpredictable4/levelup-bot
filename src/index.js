@@ -2,8 +2,8 @@
 import { handleUpdate, notifyQuestResult, voiceToText, processInput, sendQuests, CONSENT_VERSION } from './bot.js';
 import { tg, kb, esc, verifyInitData } from './tg.js';
 import { t } from './i18n.js';
-import { getUser, completeQuest, undoQuest, questsToday, leagueGroup, weeklyRollover, effectiveStreak, cleanupOldData } from './game.js';
-import { levelFromXp, rankFor, nextOccurrence, fmtTime, weekKey, weekEndsAt, dayKey, toLocal, petFood, petMood, isQuiet, PET } from './logic.js';
+import { getUser, completeQuest, undoQuest, moveReminder, questsToday, leagueGroup, weeklyRollover, seasonRollover, trophiesFor, seasonPlace, effectiveStreak, cleanupOldData } from './game.js';
+import { levelFromXp, rankFor, nextOccurrence, fmtTime, weekKey, weekEndsAt, dayKey, toLocal, fromLocal, petFood, petMood, isQuiet, PET, hasEmoji, emojiFor, seasonFor, seasonName } from './logic.js';
 import APP_HTML from './app.html';
 import PRIVACY_HTML from './privacy.html';
 import SCHEMA_SQL from '../migrations/0001_init.sql';
@@ -13,7 +13,8 @@ import SCHEMA_SQL from '../migrations/0001_init.sql';
 let schemaReady = null;
 // Поля, появившиеся после первого запуска. SQLite не умеет ADD COLUMN IF NOT EXISTS,
 // поэтому смотрим, каких колонок нет, и добавляем только их.
-const EXTRA_COLUMNS = [
+const EXTRA_COLUMNS = {
+  users: [
   ['pet_name', 'TEXT'],
   ['pet_color', "TEXT NOT NULL DEFAULT 'orange'"],
   ['pet_food', 'INTEGER NOT NULL DEFAULT 60'],
@@ -23,20 +24,26 @@ const EXTRA_COLUMNS = [
   ['last_morning', 'TEXT'], ['last_evening', 'TEXT'],
   ['own_hour', 'INTEGER NOT NULL DEFAULT 0'], ['own_hour_count', 'INTEGER NOT NULL DEFAULT 0'],
   ['prev_streak', 'INTEGER'], ['prev_streak_day', 'TEXT'], // для отмены квеста
-];
+  ],
+  reminders: [
+    ['no_xp', 'INTEGER NOT NULL DEFAULT 0'],   // выполненное и перенесённое заново — второй раз XP не даёт
+    ['heard', 'TEXT'],                         // что человек сказал дословно
+  ],
+};
 function ensureSchema(env) {
   if (!schemaReady) {
     const statements = SCHEMA_SQL.split('\n').filter(l => !l.trim().startsWith('--')).join('\n')
       .split(';').map(x => x.trim()).filter(Boolean);
     schemaReady = (async () => {
       await env.DB.batch(statements.map(q => env.DB.prepare(q)));
-      const { results } = await env.DB.prepare('PRAGMA table_info(users)').all();
-      const have = new Set(results.map(r => r.name));
-      const add = EXTRA_COLUMNS.filter(([n]) => !have.has(n));
-      for (const [n, type] of add) {
-        // Параллельный запуск мог уже добавить колонку — такую ошибку пропускаем
-        try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${n} ${type}`).run(); }
-        catch (e) { if (!/duplicate column/i.test(String(e.message))) throw e; }
+      for (const [table, cols] of Object.entries(EXTRA_COLUMNS)) {
+        const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
+        const have = new Set(results.map(r => r.name));
+        for (const [n, type] of cols.filter(([n]) => !have.has(n))) {
+          // Параллельный запуск мог уже добавить колонку — такую ошибку пропускаем
+          try { await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${n} ${type}`).run(); }
+          catch (e) { if (!/duplicate column/i.test(String(e.message))) throw e; }
+        }
       }
     })().catch(e => { schemaReady = null; throw e; });
   }
@@ -88,14 +95,14 @@ export default {
       const res = {
         webhook: await b.call('setWebhook', { url: `${base}/webhook`, secret_token: env.WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'] }),
         commandsUz: await b.call('setMyCommands', { commands: [
-          { command: 'quests', description: 'Bugungi vazifalar' }, { command: 'notes', description: 'Yozuvlar' }, { command: 'top', description: 'Haftalik liga' },
+          { command: 'quests', description: 'Bugungi vazifalar' }, { command: 'notes', description: 'Yozuvlar' }, { command: 'reminders', description: 'Eslatmalar' }, { command: 'top', description: 'Haftalik liga' },
           { command: 'app', description: 'Ilovani ochish' }, { command: 'settings', description: 'Sozlamalar' },
           { command: 'lang', description: 'Tilni almashtirish' }, { command: 'privacy', description: 'Maxfiylik siyosati' },
           { command: 'mydata', description: 'Mening ma\'lumotlarim' }, { command: 'delete', description: 'Hisobni o\'chirish' },
           { command: 'help', description: 'Yordam' },
         ] }),
         commandsRu: await b.call('setMyCommands', { language_code: 'ru', commands: [
-          { command: 'quests', description: 'Квесты на сегодня' }, { command: 'notes', description: 'Заметки' }, { command: 'top', description: 'Лига недели' },
+          { command: 'quests', description: 'Квесты на сегодня' }, { command: 'notes', description: 'Заметки' }, { command: 'reminders', description: 'Напоминания' }, { command: 'top', description: 'Лига недели' },
           { command: 'app', description: 'Открыть приложение' }, { command: 'settings', description: 'Настройки' },
           { command: 'lang', description: 'Сменить язык' }, { command: 'privacy', description: 'Политика конфиденциальности' },
           { command: 'mydata', description: 'Мои данные' }, { command: 'delete', description: 'Удалить аккаунт' },
@@ -195,7 +202,19 @@ export async function tick(env, nowMs) {
     await weeklyRollover(db, meta.v, async (m, kind, league) => {
       const L = t(m.lang);
       await api.send(m.id, L[kind](L.leagues[league]));
-    });
+    }, nowMs);
+  }
+
+  // Итоги сезона (раз в 3 месяца)
+  const season = String(seasonFor(nowMs).id);
+  const sm = await db.prepare("SELECT v FROM meta WHERE k = 'season'").first();
+  if (!sm) {
+    await db.prepare("INSERT INTO meta (k, v) VALUES ('season', ?)").bind(season).run();
+  } else if (sm.v !== season) {
+    await db.prepare("UPDATE meta SET v = ? WHERE k = 'season'").bind(season).run();
+    await seasonRollover(db, Number(sm.v), async (m, place, sid) => {
+      await api.send(m.id, t(m.lang).seasonWinner(place, seasonName(m.lang, sid)));
+    }, nowMs);
   }
 }
 
@@ -274,11 +293,80 @@ async function api(request, env, url) {
   }
 
   if (url.pathname === '/api/league') {
+    if (url.searchParams.get('scope') === 'season') {
+      const sz = seasonFor(nowMs);
+      const { results } = await db.prepare(
+        `SELECT u.id, COALESCE(u.nick, u.name) AS name, CASE WHEN u.hide_photo = 1 THEN NULL ELSE u.photo_url END AS photo_url,
+                u.xp, u.pet_color, s.points
+           FROM season_points s JOIN users u ON u.id = s.user_id
+          WHERE s.season = ? AND s.points > 0 ORDER BY s.points DESC, s.user_id LIMIT 100`
+      ).bind(sz.id).all();
+      const crowns = await crownSet(db, results.map(r => r.id), nowMs);
+      const me = await seasonPlace(db, user.id, sz.id);
+      return Response.json({
+        season: { id: sz.id, name: seasonName(user.lang, sz.id), startsAt: sz.start, endsAt: sz.end },
+        members: results.map((m, i) => ({ id: m.id, place: i + 1, name: m.name, photo: m.photo_url, points: m.points, me: m.id === user.id,
+          pet: { color: m.pet_color || 'orange', rank: rankFor(levelFromXp(m.xp).level) }, crown: crowns.has(m.id) })),
+        me: { ...me, name: user.nick || user.name, pet: { color: user.pet_color || 'orange', rank: rankFor(levelFromXp(user.xp).level) } },
+      });
+    }
     const members = await leagueGroup(db, user, nowMs);
+    const crowns = await crownSet(db, members.map(m => m.id), nowMs);
     return Response.json({
       league: user.league, endsAt: weekEndsAt(nowMs),
-      members: members.map((m, i) => ({ place: i + 1, name: m.name, photo: m.photo_url, points: m.points, me: m.id === user.id })),
+      members: members.map((m, i) => ({ id: m.id, place: i + 1, name: m.name, photo: m.photo_url, points: m.points, me: m.id === user.id,
+        pet: { color: m.pet_color || 'orange', rank: rankFor(m.level) }, crown: crowns.has(m.id) })),
     });
+  }
+
+  // Профиль другого игрока: только то, что и так видно в топе + питомец и трофеи
+  if (url.pathname === '/api/player') {
+    const p = await getUser(db, Number(url.searchParams.get('id')));
+    if (!p || !p.consent_at) return Response.json({ error: 'not_found' }, { status: 404 });
+    const lv = levelFromXp(p.xp), food = petFood(p, nowMs), sz = seasonFor(nowMs);
+    const { n: questsTotal } = await db.prepare('SELECT COUNT(*) AS n FROM quest_log WHERE user_id = ?').bind(p.id).first();
+    const seasons = (await db.prepare('SELECT season, points FROM season_points WHERE user_id = ? ORDER BY season DESC LIMIT 8').bind(p.id).all()).results;
+    return Response.json({
+      id: p.id, me: p.id === user.id, name: p.nick || p.name, photo: p.hide_photo ? null : p.photo_url,
+      level: lv.level, rank: rankFor(lv.level), league: p.league, streak: effectiveStreak(p, nowMs), quests: questsTotal,
+      pet: { name: p.pet_name || PET.defaultName, color: p.pet_color || 'orange', food, mood: petMood(food) },
+      trophies: (await trophiesFor(db, p.id, nowMs)).map(x => ({ ...x, seasonName: x.kind === 'season' ? seasonName(user.lang, Number(x.ref)) : null })),
+      season: { ...(await seasonPlace(db, p.id, sz.id)), id: sz.id, name: seasonName(user.lang, sz.id) },
+      history: await Promise.all(seasons.filter(x => x.season !== sz.id).map(async x => ({
+        id: x.season, name: seasonName(user.lang, x.season), ...(await seasonPlace(db, p.id, x.season)) }))),
+    });
+  }
+
+  // Изменить / перенести / удалить напоминание из приложения
+  if (url.pathname === '/api/reminder' && request.method === 'POST') {
+    const b = await request.json();
+    const rem = await db.prepare('SELECT * FROM reminders WHERE id = ? AND user_id = ?').bind(Number(b.id), user.id).first();
+    if (!rem) return Response.json({ error: 'not_found' }, { status: 404 });
+    let noXp = false;
+    if (b.action === 'text') {
+      const text = String(b.text || '').trim().slice(0, 120);
+      if (text.length < 2) return Response.json({ error: 'text' }, { status: 400 });
+      const title = hasEmoji(text) ? text : `${emojiFor(text)} ${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+      await db.prepare('UPDATE reminders SET text = ? WHERE id = ?').bind(title, rem.id).run();
+    } else if (b.action === 'move') {
+      let due;
+      if (b.minutes) due = Math.max(nowMs, rem.active ? rem.due_at : nowMs) + Math.min(Number(b.minutes), 7 * 24 * 60) * 60000;
+      else if (b.tomorrow) { const l = toLocal(rem.due_at), n = toLocal(nowMs + 86400000); due = fromLocal(n.y, n.m, n.d, l.hh, l.mm); }
+      else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(b.at || ''))) {
+        const [d, tm] = b.at.split('T'); const [y, m, dd] = d.split('-').map(Number); const [hh, mm] = tm.split(':').map(Number);
+        due = fromLocal(y, m, dd, hh, mm);
+      }
+      if (!due || due <= nowMs) return Response.json({ error: 'past' }, { status: 400 });
+      const moved = await moveReminder(db, rem, due, nowMs);
+      noXp = !!moved.no_xp && !rem.no_xp;
+    } else if (b.action === 'delete') {
+      if (rem.repeat !== 'none' && b.scope === 'one') {
+        let next = nextOccurrence(rem.due_at, rem.repeat);
+        while (next <= nowMs) next = nextOccurrence(next, rem.repeat);
+        await db.prepare('UPDATE reminders SET due_at = ?, pre_sent = 0 WHERE id = ?').bind(next, rem.id).run();
+      } else await db.prepare('DELETE FROM reminders WHERE id = ?').bind(rem.id).run();
+    } else return Response.json({ error: 'action' }, { status: 400 });
+    return Response.json({ ok: true, noXp, me: await snapshot(db, user, nowMs) });
   }
 
   if (url.pathname === '/api/reminders') {
@@ -292,19 +380,24 @@ async function api(request, env, url) {
 async function snapshot(db, user, nowMs) {
   const lv = levelFromXp(user.xp);
   const quests = await questsToday(db, user, nowMs);
-  const { results } = await db.prepare('SELECT text, due_at, repeat FROM reminders WHERE user_id = ? AND active = 1 ORDER BY due_at LIMIT 3').bind(user.id).all();
+  const l = toLocal(nowMs), dayStart = fromLocal(l.y, l.m, l.d);
+  const { results } = await db.prepare(
+    `SELECT id, text, due_at, repeat, heard, active FROM reminders WHERE user_id = ? AND
+       (active = 1 OR (repeat = 'none' AND last_done_due >= ?)) ORDER BY active DESC, due_at LIMIT 8`
+  ).bind(user.id, dayStart).all();
   const notes = (await db.prepare('SELECT id, text FROM notes WHERE user_id = ? ORDER BY created_at DESC LIMIT 5').bind(user.id).all()).results;
   const food = petFood(user, nowMs);
   return {
     pet: { name: user.pet_name || PET.defaultName, color: user.pet_color || 'orange', food, mood: petMood(food) },
-    notes,
+    notes, id: user.id,
     name: user.name, nick: user.nick, hidePhoto: !!user.hide_photo, lang: user.lang, photo: user.photo_url, goal: user.goal,
     level: lv.level, into: lv.into, need: lv.need, rank: rankFor(lv.level), xp: user.xp,
     streak: effectiveStreak(user, nowMs), league: user.league,
     quests: quests.map(q => ({ id: q.id, amount: q.amount, unit: q.unit, xp: q.xp, done: q.done })),
     reminders: results.map(r => {
       const today = dayKey(r.due_at) === dayKey(nowMs);
-      return { text: r.text, time: fmtTime(r.due_at), repeat: r.repeat, today, date: today ? null : dayKey(r.due_at).slice(5).split('-').reverse().join('.') };
+      return { id: r.id, text: r.text, heard: r.heard, time: fmtTime(r.due_at), repeat: r.repeat, done: !r.active, today,
+        tomorrow: dayKey(r.due_at) === dayKey(nowMs + 86400000), date: today ? null : dayKey(r.due_at).slice(5).split('-').reverse().join('.') };
     }),
   };
 }
@@ -341,4 +434,13 @@ export async function systemMessages(env, api, nowMs) {
       await api.send(u.id, t(u.lang).evening(left, streakAtRisk));
     }
   }
+}
+
+// У кого сейчас корона «Топ-1 недели»
+async function crownSet(db, ids, nowMs) {
+  if (!ids.length) return new Set();
+  const { results } = await db.prepare(
+    `SELECT DISTINCT user_id FROM trophies WHERE kind = 'week1' AND expires_at > ? AND user_id IN (${ids.map(() => '?').join(',')})`
+  ).bind(nowMs, ...ids).all();
+  return new Set(results.map(r => r.user_id));
 }

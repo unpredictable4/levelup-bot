@@ -76,3 +76,25 @@ CREATE INDEX IF NOT EXISTS notes_user ON notes(user_id, created_at);
 
 -- Новые поля users добавляются кодом (src/index.js, EXTRA_COLUMNS):
 -- питомец, утреннее сообщение, тихие часы, лимит своих задач в час, откат серии.
+
+-- Сезон: общий рейтинг всех игроков за 3 месяца (очки = XP квестов бота)
+CREATE TABLE IF NOT EXISTS season_points (
+  user_id INTEGER NOT NULL,
+  season INTEGER NOT NULL,
+  points INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, season)
+);
+CREATE INDEX IF NOT EXISTS season_rank ON season_points(season, points);
+
+-- Трофеи: week1 — топ-1 группы недели (висит 7 дней), season — топ-10 сезона (навсегда)
+CREATE TABLE IF NOT EXISTS trophies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,          -- неделя (2026-W51) или номер сезона
+  place INTEGER NOT NULL,
+  league TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER          -- NULL = навсегда
+);
+CREATE INDEX IF NOT EXISTS trophies_user ON trophies(user_id);
