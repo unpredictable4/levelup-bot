@@ -22,7 +22,7 @@ test('фраза пользователя: «soat 3» — неоднозначн
   assert.equal(p.hh, 3);
   assert.equal(p.ambiguous, true);
   assert.deepEqual(p.date, { y: 2026, m: 12, d: 15 });
-  assert.match(p.text, /onamga/);
+  assert.match(p.text, /onamga/i);
   assert.doesNotMatch(p.text, /ertaga|soat|eslat/i);
 });
 
@@ -30,7 +30,7 @@ test('русский с точным временем', () => {
   const p = parseFallback('завтра в 15:00 позвонить маме', NOW);
   assert.equal(p.hh, 15);
   assert.equal(p.ambiguous, false);
-  assert.equal(p.text, 'позвонить маме');
+  assert.equal(p.text, 'Позвонить маме');
   const { due } = resolveDue(p, NOW);
   assert.equal(due, fromLocal(2026, 12, 15, 15, 0));
 });

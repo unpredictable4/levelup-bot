@@ -1,6 +1,6 @@
 // Игровые операции с базой: XP, квесты, серия, лига
 import {
-  levelFromXp, rankFor, questsFor, streakMultiplier, STREAK_MIN_QUESTS, LIMITS,
+  levelFromXp, rankFor, questsFor, streakMultiplier, STREAK_MIN_QUESTS, LIMITS, PET, petFood,
   dayKey, weekKey, LEAGUES, GROUP_SIZE, PROMOTE, DEMOTE,
 } from './logic.js';
 
@@ -25,6 +25,14 @@ export async function addXp(db, user, amount) {
   await db.prepare('UPDATE users SET xp = ?, level = ? WHERE id = ?').bind(xp, after, user.id).run();
   user.xp = xp; user.level = after;
   return after > before ? { level: after, rank: rankFor(after) } : null;
+}
+
+// Покормить (или забрать еду при отмене)
+export async function feedPet(db, user, amount, nowMs) {
+  const food = Math.max(0, Math.min(100, petFood(user, nowMs) + amount));
+  await db.prepare('UPDATE users SET pet_food = ?, pet_food_at = ? WHERE id = ?').bind(food, nowMs, user.id).run();
+  user.pet_food = food; user.pet_food_at = nowMs;
+  return food;
 }
 
 // Участники группы лиги этой недели, отсортированные по очкам
@@ -52,12 +60,7 @@ export async function completeQuest(db, user, questId, nowMs) {
     .bind(user.id, day, questId).first();
   if (done) return { error: 'already' };
 
-  const hour = Math.floor(nowMs / HOUR);
-  const count = user.rate_hour === hour ? user.rate_count : 0;
-  if (count >= LIMITS.questsPerHour) {
-    await db.prepare('UPDATE users SET flagged = flagged + 1 WHERE id = ?').bind(user.id).run();
-    return { error: 'rate' };
-  }
+  // Лимита в час у квестов бота нет: каждый засчитывается один раз в день, накрутить нечего.
 
   const before = await leagueGroup(db, user, nowMs);
   const rankBefore = before.findIndex(m => m.id === user.id);
@@ -65,20 +68,22 @@ export async function completeQuest(db, user, questId, nowMs) {
   const xp = Math.round(quest.xp * streakMultiplier(effectiveStreak(user, nowMs)));
   await db.batch([
     db.prepare('INSERT INTO quest_log (user_id, day, quest_id, at, xp) VALUES (?, ?, ?, ?, ?)').bind(user.id, day, questId, nowMs, xp),
-    db.prepare('UPDATE users SET rate_hour = ?, rate_count = ? WHERE id = ?').bind(hour, count + 1, user.id),
     db.prepare(`INSERT INTO week_points (user_id, week, points) VALUES (?, ?, ?)
                 ON CONFLICT(user_id, week) DO UPDATE SET points = points + excluded.points`).bind(user.id, weekKey(nowMs), xp),
   ]);
   const levelUp = await addXp(db, user, xp);
+  await feedPet(db, user, PET.questFood, nowMs);
 
   // Серия: день засчитывается, когда выполнено 3+ квеста
   const { n } = await db.prepare('SELECT COUNT(*) AS n FROM quest_log WHERE user_id = ? AND day = ?').bind(user.id, day).first();
   let streakChanged = false;
   if (n >= STREAK_MIN_QUESTS && user.streak_day !== day) {
     const continues = user.streak_day === dayKey(nowMs - DAY);
+    const prev = { s: user.streak, d: user.streak_day };
     user.streak = continues ? user.streak + 1 : 1;
     user.streak_day = day;
-    await db.prepare('UPDATE users SET streak = ?, streak_day = ? WHERE id = ?').bind(user.streak, day, user.id).run();
+    await db.prepare('UPDATE users SET streak = ?, streak_day = ?, prev_streak = ?, prev_streak_day = ? WHERE id = ?')
+      .bind(user.streak, day, prev.s, prev.d, user.id).run();
     streakChanged = true;
   }
 
@@ -88,6 +93,28 @@ export async function completeQuest(db, user, questId, nowMs) {
   const passed = rankAfter < rankBefore ? before.slice(rankAfter, rankBefore).filter(m => m.id !== user.id && m.points > 0) : [];
 
   return { xp, quest, levelUp, streakChanged, streak: user.streak, passed, place: rankAfter + 1 };
+}
+
+// Отменить отмеченный квест. Обычный игрок — только в первые секунды после отметки; админ — в любое время дня.
+export async function undoQuest(db, user, questId, nowMs, { force = false } = {}) {
+  const day = dayKey(nowMs);
+  const row = await db.prepare('SELECT at, xp FROM quest_log WHERE user_id = ? AND day = ? AND quest_id = ?').bind(user.id, day, questId).first();
+  if (!row) return { error: 'not_done' };
+  if (!force && nowMs - row.at > LIMITS.undoMs) return { error: 'late' };
+  await db.batch([
+    db.prepare('DELETE FROM quest_log WHERE user_id = ? AND day = ? AND quest_id = ?').bind(user.id, day, questId),
+    db.prepare('UPDATE week_points SET points = MAX(0, points - ?) WHERE user_id = ? AND week = ?').bind(row.xp, user.id, weekKey(row.at)),
+  ]);
+  await addXp(db, user, -Math.min(row.xp, user.xp));
+  await feedPet(db, user, -PET.questFood, nowMs);
+  // Если из-за отмены квестов за день стало меньше 3 — серию за сегодня возвращаем назад
+  const { n } = await db.prepare('SELECT COUNT(*) AS n FROM quest_log WHERE user_id = ? AND day = ?').bind(user.id, day).first();
+  if (n < STREAK_MIN_QUESTS && user.streak_day === day) {
+    user.streak = user.prev_streak ?? 0;
+    user.streak_day = user.prev_streak_day ?? null;
+    await db.prepare('UPDATE users SET streak = ?, streak_day = ? WHERE id = ?').bind(user.streak, user.streak_day, user.id).run();
+  }
+  return { ok: true, xp: row.xp };
 }
 
 export async function questsToday(db, user, nowMs) {
@@ -134,6 +161,7 @@ export async function deleteUserData(db, uid) {
     db.prepare('DELETE FROM pending WHERE user_id = ?').bind(uid),
     db.prepare('DELETE FROM quest_log WHERE user_id = ?').bind(uid),
     db.prepare('DELETE FROM week_points WHERE user_id = ?').bind(uid),
+    db.prepare('DELETE FROM notes WHERE user_id = ?').bind(uid),
     db.prepare('DELETE FROM users WHERE id = ?').bind(uid),
   ]);
 }
@@ -144,11 +172,13 @@ export async function exportUserData(db, uid) {
   const reminders = (await db.prepare('SELECT text, due_at, repeat, created_at, active FROM reminders WHERE user_id = ?').bind(uid).all()).results;
   const quests = (await db.prepare('SELECT day, quest_id, xp FROM quest_log WHERE user_id = ? ORDER BY day').bind(uid).all()).results;
   const weeks = (await db.prepare('SELECT week, points FROM week_points WHERE user_id = ?').bind(uid).all()).results;
+  const notes = (await db.prepare('SELECT text, created_at FROM notes WHERE user_id = ?').bind(uid).all()).results;
   const iso = ms => (ms ? new Date(ms).toISOString() : null);
   return {
     exported_at: new Date().toISOString(),
     account: user && { ...user, created_at: iso(user.created_at), consent_at: iso(user.consent_at), last_seen: iso(user.last_seen) },
     reminders: reminders.map(r => ({ ...r, due_at: iso(r.due_at), created_at: iso(r.created_at) })),
+    notes: notes.map(n => ({ ...n, created_at: iso(n.created_at) })),
     quests, league_weeks: weeks,
     note: 'Voice messages are not stored. / Ovozli xabarlar saqlanmaydi. / Голосовые не хранятся.',
   };

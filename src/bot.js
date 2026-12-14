@@ -2,9 +2,9 @@
 import { t } from './i18n.js';
 import { tg, kb, esc } from './tg.js';
 import { parseReminder, transcribe } from './ai.js';
-import { getUser, completeQuest, questsToday, leagueGroup, addXp, deleteUserData, exportUserData } from './game.js';
+import { getUser, completeQuest, undoQuest, questsToday, leagueGroup, addXp, feedPet, deleteUserData, exportUserData } from './game.js';
 import {
-  resolveDue, fmtTime, toLocal, dayKey, LIMITS, reminderXpAllowed, rankFor, weekEndsAt,
+  resolveDue, fmtTime, toLocal, dayKey, LIMITS, reminderXpAllowed, rankFor, weekEndsAt, PET, isQuiet,
 } from './logic.js';
 
 const MIN = 60000;
@@ -12,6 +12,9 @@ export const CONSENT_VERSION = 1; // поднять, если политика �
 
 const LANG_KB = kb([[{ text: "🇺🇿 O'zbekcha", callback_data: 'l:uz' }, { text: '🇷🇺 Русский', callback_data: 'l:ru' }]]);
 const hasConsent = u => u && u.consent_at && u.consent_ver >= CONSENT_VERSION;
+// Админы — Telegram ID через запятую в секрете ADMIN_IDS
+export const isAdmin = (env, uid) => String(env.ADMIN_IDS || '').split(/[\s,]+/).filter(Boolean).includes(String(uid));
+const MORNING_OPTS = [6, 7, 8, 9, 10, null];
 
 export function publicBase(env) {
   if (env.PUBLIC_URL) return env.PUBLIC_URL.replace(/\/$/, '');
@@ -62,25 +65,48 @@ export async function handleUpdate(update, env, nowMs = Date.now()) {
   if (text === '/quests') return sendQuests(api, db, user, nowMs);
   if (text === '/top') return sendTop(api, db, user, nowMs);
   if (text === '/app') return sendAppButton(api, env, user);
+  if (text === '/notes') return sendNotes(api, db, user);
+  if (text === '/id') return api.send(uid, L.myId(uid));
+  if (/^\/(stats|unban|undo)(\s|$)/.test(text)) return adminCommand(env, api, db, user, text, nowMs);
 
   // Голосовое → текст
   let input = text;
   if (msg.voice || msg.audio) {
-    const day = dayKey(nowMs);
-    const used = user.voice_day === day ? user.voice_count : 0;
-    if (used >= LIMITS.voicePerDay) return api.send(uid, L.voiceLimit);
-    await db.prepare('UPDATE users SET voice_day = ?, voice_count = ? WHERE id = ?').bind(day, used + 1, uid).run();
     const file = await api.download((msg.voice || msg.audio).file_id);
-    try { input = file ? await transcribe(env, file.blob, file.name) : null; } catch (e) { console.log(e.message); input = null; }
-    if (!input) return api.send(uid, L.notUnderstood);
-    await api.send(uid, L.heard(esc(input)));
+    input = await voiceToText(env, api, db, user, file, nowMs);
+    if (!input) return;
   }
   if (!input) return;
+  return processInput(env, api, db, user, input, !!msg.voice, text, nowMs);
+}
 
+// Голос → текст с дневным лимитом. Пишет в чат «Услышал: …». null — если не вышло.
+export async function voiceToText(env, api, db, user, file, nowMs) {
+  const L = t(user.lang), uid = user.id;
+  const day = dayKey(nowMs);
+  const used = user.voice_day === day ? user.voice_count : 0;
+  if (used >= LIMITS.voicePerDay) { await api.send(uid, L.voiceLimit); return null; }
+  await db.prepare('UPDATE users SET voice_day = ?, voice_count = ? WHERE id = ?').bind(day, used + 1, uid).run();
+  user.voice_day = day; user.voice_count = used + 1;
+  let input = null;
+  try { input = file ? await transcribe(env, file.blob, file.name) : null; } catch (e) { console.log(e.message); }
+  if (!input) { await api.send(uid, L.notUnderstood); return null; }
+  await api.send(uid, L.heard(esc(input)));
+  return input;
+}
+
+// Текст (или распознанный голос) → напоминание. Общий путь для чата и мини-приложения.
+export async function processInput(env, api, db, user, input, isVoice, rawText, nowMs) {
+  const L = t(user.lang), uid = user.id;
   // Ждём «другое время»?
   const pend = await getPending(db, uid, nowMs);
-  if (pend && pend.awaitNick && !msg.voice) {
-    const nick = text.trim();
+  if (pend && pend.awaitPetName && !isVoice) {
+    const name = rawText.trim();
+    if (!/^[\p{L}\p{N}' _-]{2,16}$/u.test(name)) return api.send(uid, L.petNameBad);
+    return setPetName(env, api, db, user, name);
+  }
+  if (pend && pend.awaitNick && !isVoice) {
+    const nick = rawText.trim();
     if (!/^[\p{L}\p{N}_]{2,20}$/u.test(nick)) return api.send(uid, L.nickBad);
     await db.prepare('UPDATE users SET nick = ? WHERE id = ?').bind(nick, uid).run();
     await clearPending(db, uid);
@@ -89,8 +115,8 @@ export async function handleUpdate(update, env, nowMs = Date.now()) {
   if (pend && pend.awaitTime) {
     const p = await parseReminder(env, input, nowMs);
     if (p.hh === null) return api.send(uid, L.typeTime);
-    const merged = { ...pend.parsed, hh: p.hh, mm: p.mm, ambiguous: p.ambiguous };
-    return finishParsed(api, db, user, merged, nowMs);
+    const merged = { ...pend.parsed, hh: p.hh, mm: p.mm, ambiguous: p.ambiguous, date: p.date || pend.parsed.date, intent: true };
+    return finishParsed(api, db, user, merged, nowMs, pend.noteId);
   }
 
   const parsed = await parseReminder(env, input, nowMs);
@@ -98,12 +124,19 @@ export async function handleUpdate(update, env, nowMs = Date.now()) {
 }
 
 // Решаем: сохранить, спросить утро/вечер или спросить время
-async function finishParsed(api, db, user, parsed, nowMs) {
+async function finishParsed(api, db, user, parsed, nowMs, noteId = null) {
   const L = t(user.lang);
   if (!parsed.text || parsed.text.length < 2) return api.send(user.id, L.notUnderstood);
 
+  // Нет времени и нет признаков напоминания — сохраняем как заметку
+  if (parsed.hh === null && !parsed.intent && !noteId) {
+    const n = await db.prepare('INSERT INTO notes (user_id, text, created_at) VALUES (?, ?, ?) RETURNING id')
+      .bind(user.id, parsed.text.slice(0, 500), nowMs).first();
+    return api.send(user.id, L.noteSaved(esc(parsed.text)), kb([[{ text: L.noteTimeBtn, callback_data: `nt:${n.id}` }]]));
+  }
+
   if (parsed.hh === null) {
-    await setPending(db, user.id, { parsed }, nowMs);
+    await setPending(db, user.id, { parsed, noteId }, nowMs);
     return api.send(user.id, L.askTime, kb([
       [{ text: '09:00', callback_data: 't:9:0' }, { text: '13:00', callback_data: 't:13:0' }, { text: '18:00', callback_data: 't:18:0' }],
       [{ text: L.otherTime, callback_data: 't:other' }],
@@ -114,19 +147,20 @@ async function finishParsed(api, db, user, parsed, nowMs) {
     if (user.pm_pref >= 2 && parsed.hh >= 1 && parsed.hh <= 7) {
       parsed = { ...parsed, hh: parsed.hh + 12, ambiguous: false };
     } else {
-      await setPending(db, user.id, { parsed }, nowMs);
+      await setPending(db, user.id, { parsed, noteId }, nowMs);
       const h = parsed.hh, mm = String(parsed.mm || 0).padStart(2, '0');
-      return api.send(user.id, L.askAmPm(h), kb([[
+      return api.send(user.id, L.askAmPm(h, mm), kb([[
         { text: `${h + 12}:${mm}`, callback_data: `a:${h + 12}` },
         { text: `${String(h).padStart(2, '0')}:${mm}`, callback_data: `a:${h}` },
       ]]));
     }
   }
-  return saveReminder(api, db, user, parsed, nowMs);
+  return saveReminder(api, db, user, parsed, nowMs, noteId);
 }
 
-async function saveReminder(api, db, user, parsed, nowMs) {
+async function saveReminder(api, db, user, parsed, nowMs, noteId = null) {
   const L = t(user.lang);
+  if (noteId) await db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?').bind(noteId, user.id).run();
   const { due, movedToTomorrow } = resolveDue(parsed, nowMs);
   let repeat = parsed.repeat || 'none';
   if (repeat !== 'none' && (await countRepeating(db, user.id)) >= LIMITS.freeRepeating) {
@@ -217,7 +251,60 @@ async function onCallback(cq, env, api, db, nowMs) {
     await db.prepare('UPDATE users SET goal = ? WHERE id = ?').bind(goal, uid).run();
     await api.answer(cq.id);
     await api.edit(chatId, msgId, `🎯 ${L.goals[goal]}`);
-    return sendAppButton(api, env, user, L.ready(esc(user.name)));
+    if (user.pet_name) return sendAppButton(api, env, user, L.ready(esc(user.name)));
+    return api.send(uid, L.petColorAsk, kb(pairs(PET.colors.map(c => ({ text: L.petColors[c], callback_data: `pc:${c}` })))));
+  }
+  // Цвет питомца
+  if (data.startsWith('pc:')) {
+    const color = PET.colors.includes(data.slice(3)) ? data.slice(3) : 'orange';
+    await db.prepare('UPDATE users SET pet_color = ? WHERE id = ?').bind(color, uid).run();
+    await api.answer(cq.id);
+    await api.edit(chatId, msgId, L.petColors[color]);
+    await setPending(db, uid, { awaitPetName: true }, nowMs);
+    return api.send(uid, L.petNameAsk(PET.defaultName), kb([[{ text: PET.defaultName, callback_data: 'pn:def' }]]));
+  }
+  if (data === 'pn:def') {
+    await api.answer(cq.id);
+    await api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } });
+    return setPetName(env, api, db, user, PET.defaultName);
+  }
+  // Заметка → поставить время
+  if (data.startsWith('nt:')) {
+    const note = await db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?').bind(Number(data.slice(3)), uid).first();
+    await api.answer(cq.id);
+    if (!note) return;
+    await api.call('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } });
+    return finishParsed(api, db, user, { text: note.text, date: null, hh: null, mm: 0, ambiguous: false, repeat: 'none', intent: true }, nowMs, note.id);
+  }
+  if (data.startsWith('nd:')) {
+    await db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?').bind(Number(data.slice(3)), uid).run();
+    await api.answer(cq.id, '🗑');
+    return sendNotes(api, db, user, msgId);
+  }
+  // Настройки: утро и тихие часы
+  if (data === 'm:next') {
+    const i = MORNING_OPTS.indexOf(user.morning_hh ?? null);
+    user.morning_hh = MORNING_OPTS[(i + 1) % MORNING_OPTS.length];
+    await db.prepare('UPDATE users SET morning_hh = ? WHERE id = ?').bind(user.morning_hh, uid).run();
+    await api.answer(cq.id);
+    return sendSettings(api, user, msgId);
+  }
+  if (data === 'qt') {
+    user.quiet = user.quiet ? 0 : 1;
+    await db.prepare('UPDATE users SET quiet = ? WHERE id = ?').bind(user.quiet, uid).run();
+    await api.answer(cq.id);
+    return sendSettings(api, user, msgId);
+  }
+  // Админ: отмена квеста у игрока
+  if (data.startsWith('u:')) {
+    if (!isAdmin(env, uid)) return api.answer(cq.id, L.adminOnly);
+    const [, targetS, qid] = data.split(':');
+    const target = await getUser(db, Number(targetS));
+    if (!target) return api.answer(cq.id, L.adminNoUser);
+    const res = await undoQuest(db, target, qid, nowMs, { force: true });
+    await api.answer(cq.id, res.ok ? `−${res.xp} XP` : '');
+    if (res.ok) await api.send(uid, L.adminUndone(L.questNames[qid] || qid, res.xp));
+    return sendAdminUndo(api, db, user, target, nowMs, msgId);
   }
   // Утро/вечер
   if (data.startsWith('a:')) {
@@ -227,7 +314,7 @@ async function onCallback(cq, env, api, db, nowMs) {
     const hh = Number(data.slice(2));
     if (hh >= 12) await db.prepare('UPDATE users SET pm_pref = pm_pref + 1 WHERE id = ?').bind(uid).run();
     await api.edit(chatId, msgId, `🕒 ${String(hh).padStart(2, '0')}:${String(pend.parsed.mm || 0).padStart(2, '0')}`);
-    return saveReminder(api, db, user, { ...pend.parsed, hh, ambiguous: false }, nowMs);
+    return saveReminder(api, db, user, { ...pend.parsed, hh, ambiguous: false }, nowMs, pend.noteId);
   }
   // Выбор времени
   if (data.startsWith('t:')) {
@@ -240,7 +327,7 @@ async function onCallback(cq, env, api, db, nowMs) {
     }
     const [, h, m] = data.split(':').map(Number);
     await api.edit(chatId, msgId, `🕒 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-    return saveReminder(api, db, user, { ...pend.parsed, hh: h, mm: m, ambiguous: false }, nowMs);
+    return saveReminder(api, db, user, { ...pend.parsed, hh: h, mm: m, ambiguous: false }, nowMs, pend.noteId);
   }
   // Повторять каждый день
   if (data.startsWith('r:')) {
@@ -259,14 +346,17 @@ async function onCallback(cq, env, api, db, nowMs) {
     const due = Number(dueMinS) * MIN;
     const day = dayKey(nowMs);
     const ownToday = user.own_day === day ? user.own_count : 0;
-    const check = reminderXpAllowed({ xp_awarded: rem.last_done_due === due, due_at: due, created_at: rem.created_at }, nowMs, ownToday);
+    const hour = Math.floor(nowMs / 3600000);
+    const ownHour = user.own_hour === hour ? user.own_hour_count : 0;
+    const check = reminderXpAllowed({ xp_awarded: rem.last_done_due === due, due_at: due, created_at: rem.created_at }, nowMs, ownToday, ownHour);
     await db.prepare('UPDATE reminders SET last_done_due = ? WHERE id = ?').bind(due, rem.id).run();
     let reply;
     if (check.ok) {
-      await db.prepare('UPDATE users SET own_day = ?, own_count = ? WHERE id = ?').bind(day, ownToday + 1, uid).run();
+      await db.prepare('UPDATE users SET own_day = ?, own_count = ?, own_hour = ?, own_hour_count = ? WHERE id = ?').bind(day, ownToday + 1, hour, ownHour + 1, uid).run();
       const lu = await addXp(db, user, LIMITS.ownTaskXp);
+      await feedPet(db, user, PET.ownFood, nowMs);
       reply = L.doneXp(LIMITS.ownTaskXp) + (lu ? `\n\n${L.levelUp(lu.level, lu.rank)}` : '');
-    } else reply = L.doneNoXp(check.why);
+    } else reply = check.why === 'hour' ? L.doneNoXpHour : L.doneNoXp(check.why);
     await api.answer(cq.id, check.ok ? `+${LIMITS.ownTaskXp} XP` : '');
     return api.edit(chatId, msgId, `${L.remind(esc(rem.text))}\n\n${reply}`);
   }
@@ -290,7 +380,7 @@ async function onCallback(cq, env, api, db, nowMs) {
   if (data.startsWith('q:')) {
     const res = await completeQuest(db, user, data.slice(2), nowMs);
     if (res.error) {
-      await api.answer(cq.id, res.error === 'already' ? L.questAlready : res.error === 'rate' ? L.questRate : '');
+      await api.answer(cq.id, res.error === 'already' ? L.questAlready : '');
       return;
     }
     await api.answer(cq.id, `+${res.xp} XP`);
@@ -306,7 +396,7 @@ export async function notifyQuestResult(api, user, res) {
   if (res.levelUp) await api.send(user.id, L.levelUp(res.levelUp.level, res.levelUp.rank));
   for (const p of res.passed.slice(0, 3)) {
     await api.send(user.id, L.overtook(esc(p.name)));
-    await api.send(p.id, t(p.lang).overtaken(esc(user.nick || user.name)));
+    if (!isQuiet(Date.now())) await api.send(p.id, t(p.lang).overtaken(esc(user.nick || user.name)));
   }
 }
 
@@ -346,6 +436,8 @@ function sendSettings(api, user, editMsgId) {
     [{ text: L.nickSet, callback_data: 'n:set' }],
   ];
   if (user.nick) rows.push([{ text: L.nickClear, callback_data: 'n:clear' }]);
+  rows.push([{ text: L.morningBtn(user.morning_hh ?? null), callback_data: 'm:next' }]);
+  rows.push([{ text: L.quietBtn(!!user.quiet), callback_data: 'qt' }]);
   const text = L.settings(esc(user.nick || user.name), !!user.hide_photo);
   return editMsgId ? api.edit(user.id, editMsgId, text, kb(rows)) : api.send(user.id, text, kb(rows));
 }
@@ -374,4 +466,59 @@ async function setPending(db, uid, data, nowMs) {
 }
 async function clearPending(db, uid) {
   await db.prepare('DELETE FROM pending WHERE user_id = ?').bind(uid).run();
+}
+
+const pairs = items => items.reduce((rows, b, i) => (i % 2 ? rows[rows.length - 1].push(b) : rows.push([b]), rows), []);
+
+async function setPetName(env, api, db, user, name) {
+  const L = t(user.lang);
+  await db.prepare('UPDATE users SET pet_name = ?, pet_food = 60, pet_food_at = ? WHERE id = ?').bind(name, Date.now(), user.id).run();
+  await clearPending(db, user.id);
+  user.pet_name = name;
+  await api.send(user.id, L.petNameOk(esc(name)));
+  return sendAppButton(api, env, user, L.ready(esc(user.name)));
+}
+
+export async function sendNotes(api, db, user, editMsgId) {
+  const L = t(user.lang);
+  const { results } = await db.prepare('SELECT id, text FROM notes WHERE user_id = ? ORDER BY created_at DESC LIMIT 20').bind(user.id).all();
+  if (!results.length) return editMsgId ? api.edit(user.id, editMsgId, L.notesEmpty) : api.send(user.id, L.notesEmpty);
+  const text = `${L.notesTitle(results.length)}\n\n${results.map((n, i) => `${i + 1}. ${esc(n.text)}`).join('\n')}`;
+  const rows = results.slice(0, 10).map((n, i) => [{ text: `${i + 1}. ${L.noteTimeBtn}`, callback_data: `nt:${n.id}` }, { text: `${i + 1}. 🗑`, callback_data: `nd:${n.id}` }]);
+  return editMsgId ? api.edit(user.id, editMsgId, text, kb(rows)) : api.send(user.id, text, kb(rows));
+}
+
+// ---------- Админ ----------
+async function adminCommand(env, api, db, user, text, nowMs) {
+  const L = t(user.lang);
+  if (!isAdmin(env, user.id)) return api.send(user.id, L.adminOnly);
+  const [cmd, arg] = text.split(/\s+/);
+  const target = arg ? await getUser(db, Number(arg)) : user;
+  if (arg && !target) return api.send(user.id, L.adminNoUser);
+  if (cmd === '/stats') {
+    const day = dayKey(nowMs), startDay = nowMs - 86400000, week = nowMs - 7 * 86400000;
+    const one = async (q, ...b) => (await db.prepare(q).bind(...b).first()).n;
+    const s = {
+      users: await one('SELECT COUNT(*) AS n FROM users'),
+      today: await one('SELECT COUNT(*) AS n FROM users WHERE last_seen >= ?', startDay),
+      week: await one('SELECT COUNT(*) AS n FROM users WHERE last_seen >= ?', week),
+      quests: await one('SELECT COUNT(*) AS n FROM quest_log WHERE day = ?', day),
+      rem: await one('SELECT COUNT(*) AS n FROM reminders WHERE active = 1'),
+      voice: await one('SELECT COALESCE(SUM(voice_count), 0) AS n FROM users WHERE voice_day = ?', day),
+    };
+    return api.send(user.id, L.adminStats(s));
+  }
+  if (cmd === '/unban') {
+    await db.prepare('UPDATE users SET rate_count = 0, own_count = 0, own_hour_count = 0, voice_count = 0, flagged = 0 WHERE id = ?').bind(target.id).run();
+    return api.send(user.id, L.adminUnbanned(`${esc(target.nick || target.name)} (${target.id})`));
+  }
+  if (cmd === '/undo') return sendAdminUndo(api, db, user, target, nowMs);
+}
+
+async function sendAdminUndo(api, db, admin, target, nowMs, editMsgId) {
+  const L = t(admin.lang);
+  const qs = (await questsToday(db, target, nowMs)).filter(q => q.done);
+  const text = L.adminUndoPick(`${esc(target.nick || target.name)} (${target.id})`, qs.length);
+  const rows = qs.map(q => [{ text: `↩️ ${L.questNames[q.id]} · −${q.xp}`, callback_data: `u:${target.id}:${q.id}` }]);
+  return editMsgId ? api.edit(admin.id, editMsgId, text, kb(rows)) : api.send(admin.id, text, kb(rows));
 }

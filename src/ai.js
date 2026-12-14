@@ -35,28 +35,39 @@ export async function transcribe(env, audioBlob, filename = 'voice.ogg') {
 }
 
 const SYSTEM = `You extract reminders from short Uzbek (Latin or Cyrillic) or Russian messages.
-Return ONLY JSON: {"text": string, "date": "YYYY-MM-DD" | null, "hh": 0-23 | null, "mm": 0-59, "ambiguous": boolean, "repeat": "none"|"daily"|"weekdays"|"weekly"}.
+Return ONLY JSON: {"text": string, "date": "YYYY-MM-DD" | null, "hh": 0-23 | null, "mm": 0-59, "in_minutes": number | null, "ambiguous": boolean, "repeat": "none"|"daily"|"weekdays"|"weekly", "is_reminder": boolean}.
 Rules:
 - "text": the task itself in the user's language, short, without date/time words and without words like "eslat", "напомни".
+- "is_reminder": false if the message is just a note to keep (no time, no day, no "remind" words), true otherwise.
+- "in_minutes": for relative time ("через 30 минут", "yarim soatdan keyin", "2 soatdan keyin", "через час") — minutes from now; then date and hh are null.
 - "date": only if the user named a day (ertaga/завтра = tomorrow, bugun/сегодня = today, indinga/послезавтра = +2 days, weekday names = next such day). Otherwise null.
-- "hh": the hour in 24h. If the user said an hour 1–11 without morning/day/evening/night words (ertalab, kunduzi, tushdan keyin, kechqurun, kechasi, утром, днём, вечером, ночью) and without a 2-digit "HH:MM" form, keep that hour as said and set "ambiguous": true. Evening/day words → add 12.
+- "hh": the hour in 24h. Time written with minutes ("8:30", "11.12") is never ambiguous. "yarim" after an hour or "пол-" before an hour means :30 ("8 yarimda" = 8:30, "полдевятого" = 8:30). "tush payti"/"полдень" = 12:00, "yarim tun"/"полночь" = 00:00. If the user said an hour 1–11 without morning/day/evening/night words (ertalab, kunduzi, tushdan keyin, kechqurun, kechasi, утром, днём, вечером, ночью) and without a 2-digit "HH:MM" form, keep that hour as said and set "ambiguous": true. Evening/day words → add 12.
 - Numbers may be written as words (uch, besh, yetti, o'n, три, семь) — convert them.
 - If no time at all, "hh": null.
 - "repeat": har kuni/каждый день → daily; ish kunlari/по будням → weekdays; har hafta/каждую неделю → weekly.`;
 
-function normalize(o, text) {
+function normalize(o, text, quick, nowMs) {
   let date = null;
+  const rel = Number(o.in_minutes);
+  if (Number.isFinite(rel) && rel > 0 && rel < 7 * 24 * 60) {
+    const l = toLocal(nowMs + Math.round(rel) * 60000);
+    return { text: String(o.text || quick.text || text).slice(0, 200), date: { y: l.y, m: l.m, d: l.d }, hh: l.hh, mm: l.mm,
+      ambiguous: false, repeat: 'none', intent: true, wd: false };
+  }
   if (typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date)) {
     const [y, m, d] = o.date.split('-').map(Number);
     date = { y, m, d };
   }
   const hh = Number.isInteger(o.hh) && o.hh >= 0 && o.hh <= 23 ? o.hh : null;
   const mm = Number.isInteger(o.mm) && o.mm >= 0 && o.mm <= 59 ? o.mm : 0;
+  const repeat = ['daily', 'weekdays', 'weekly'].includes(o.repeat) ? o.repeat : 'none';
   return {
-    text: String(o.text || text).slice(0, 200),
+    text: String(o.text || quick.text || text).slice(0, 200),
     date, hh, mm,
     ambiguous: hh !== null && hh >= 1 && hh <= 11 && !!o.ambiguous,
-    repeat: ['daily', 'weekdays', 'weekly'].includes(o.repeat) ? o.repeat : 'none',
+    repeat,
+    intent: quick.intent || o.is_reminder !== false || hh !== null || !!date || repeat !== 'none',
+    wd: false,
   };
 }
 
@@ -66,9 +77,11 @@ function extractJson(s) {
 }
 
 export async function parseReminder(env, text, nowMs) {
-  // 1. Встроенный разбор: если нашёл время — AI не нужен
+  // 1. Встроенный разбор: если нашёл время и текст чистый — AI не нужен
   const quick = parseFallback(text, nowMs);
-  if (quick.hh !== null && quick.text && quick.text.length >= 2) return quick;
+  if (quick.hh !== null && quick.text && quick.text.length >= 2 && !quick.dirty) return quick;
+  // Нет ни времени, ни признаков напоминания, ни цифр — это заметка, AI не зовём
+  if (quick.hh === null && !quick.intent && !/\d/.test(text)) return quick;
 
   const l = toLocal(nowMs);
   const nowStr = `${l.y}-${String(l.m).padStart(2, '0')}-${String(l.d).padStart(2, '0')} ${String(l.hh).padStart(2, '0')}:${String(l.mm).padStart(2, '0')}, weekday ${l.dow} (0=Sunday), Asia/Tashkent`;
@@ -92,7 +105,10 @@ export async function parseReminder(env, text, nowMs) {
       o = typeof res?.response === 'object' && res.response ? res.response : extractJson(out);
     }
     if (!o) return quick;
-    return normalize(o, text);
+    const n = normalize(o, text, quick, nowMs);
+    // AI не нашёл время, а встроенный разбор нашёл — берём время из встроенного, текст из AI
+    if (n.hh === null && quick.hh !== null) return { ...quick, text: n.text || quick.text };
+    return n;
   } catch (e) {
     console.log('parse fallback:', e.message);
     return quick;

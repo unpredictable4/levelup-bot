@@ -64,3 +64,15 @@ CREATE TABLE IF NOT EXISTS week_points (
 );
 
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+
+-- Заметки: голосовые/текстовые без времени
+CREATE TABLE IF NOT EXISTS notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notes_user ON notes(user_id, created_at);
+
+-- Новые поля users добавляются кодом (src/index.js, EXTRA_COLUMNS):
+-- питомец, утреннее сообщение, тихие часы, лимит своих задач в час, откат серии.
